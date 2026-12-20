@@ -1,0 +1,143 @@
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{navigated=true;openTab(b.dataset.tab);});
+
+/* ---------- entry ---------- */
+let curDate=null;
+function readForm(){
+  const v=id=>{const x=$(id).value;return x===''?null:parseFloat(x);};
+  const o={c:v('f_c'),h:v('f_h'),m:v('f_m'),s:[0,1,2,3,4].map(i=>v('f_s'+i))};
+  const xf={c:v('xf_c'),h:v('xf_h'),m:v('xf_m'),s:[0,1,2,3,4].map(i=>v('xf_s'+i))};
+  const xi={c:v('xi_c'),h:v('xi_h'),s:[0,1,2,3,4].map(i=>v('xi_s'+i))};
+  const anyF=xf.c!=null||xf.h!=null||xf.m!=null||xf.s.some(q=>q!=null), anyI=xi.c!=null||xi.h!=null||xi.s.some(q=>q!=null);
+  if(anyF||anyI) o.x={i:anyI?xi:null,f:xf};
+  return o;
+}
+function fillForm(){
+  const r=norm(eff(curDate))||norm({});
+  $('f_c').value=r.c??'';$('f_h').value=r.h??'';$('f_m').value=r.m??'';
+  r.s.forEach((x,i)=>$('f_s'+i).value=x??'');
+  const x=r.x||{i:null,f:null}, xi=x.i||{s:[]}, xf=x.f||{s:[]};
+  $('xi_c').value=xi.c??'';$('xi_h').value=xi.h??'';$('xf_c').value=xf.c??'';$('xf_h').value=xf.h??'';$('xf_m').value=xf.m??'';
+  for(let i=0;i<5;i++){$('xi_s'+i).value=xi.s[i]??'';$('xf_s'+i).value=xf.s[i]??'';}
+  $('xd').open=!!r.x;
+  $('emsg').textContent='';$('emsg').className='msg';
+  previewEntry();
+}
+function previewEntry(){
+  const form=readForm(); const over={[curDate]:form};
+  const cm=compute(over); const c=cm.get(curDate); const p=prevOf(curDate);
+  const box=$('prev');
+  const cell=(k,v)=>`<div class="calc"><small>${k}</small><b>${v}</b></div>`;
+  const pp=c?c.prev:p;
+  let h=cell('Initial kWh (B)',fmt(pp.c))+cell('Initial kVAh (G)',fmt(pp.h))+pp.s.map((v,i)=>cell(`Initial C${i+1}`,fmt(v))).join('');
+  if(c){
+    h+=cell('Diff kWh (D)',fmt(c.D))+cell('Consumption (E)',fmt(c.E))+cell('Up to date (F)',fmt(c.F))
+     +cell('Diff kVAh (I)',fmt(c.I))+cell('Consumption (J)',fmt(c.J))+cell('Up to date (K)',fmt(c.K))
+     +cell('PF (L)',c.L==null?'–':fmt(c.L,3))+cell('MD × Mult (N)',fmt(c.N))+mdCell(c.N)
+     +c.Y.map((v,i)=>cell(`Diff C${i+1}`,fmt(v))).join('')+c.AD.map((v,i)=>cell(`Consumption C${i+1}`,fmt(v))).join('')
+     +c.AI.map((v,i)=>cell(`Up to date C${i+1}`,fmt(v))).join('')
+     +cell('Total (AN)',fmt(c.AN))+cell('Main − Total (AO)',fmt(c.AO));
+  } else h+=`<div class="msg" style="grid-column:1/-1">எல்லா வெள்ளைக் கட்டங்களையும் நிரப்பினால் மீதி பச்சை மதிப்புகள் இங்கே தானாக வரும்.</div>`;
+  box.innerHTML=h; updateAlerts(form);
+}
+function updateAlerts(form){
+  const san=sanMD(), big=$('mdbig'), al=$('alert');
+  const live=san&&form&&form.m!=null?form.m*MULT:null;
+  if(live!=null&&live>san){ big.hidden=false; big.innerHTML=`Sanction MD மீறப்பட்டது!<small>இன்றைய MD ${fmt(live)} kVA &gt; Sanction ${fmt(san)} kVA (+${fmt(live-san)} kVA)</small>`; } else big.hidden=true;
+  const over=san?[...calc.entries()].filter(([k,c])=>c.N>san):[];
+  if(live!=null&&live>san){ al.hidden=false; al.style.fontSize='1.7rem'; al.textContent=`Sanction MD மீறப்பட்டது! இன்றைய MD ${fmt(live)} kVA > ${fmt(san)} kVA (+${fmt(live-san)})`; }
+  else if(over.length){ al.style.fontSize=''; const mx=over.reduce((a,b)=>b[1].N>a[1].N?b:a); al.hidden=false;
+    al.textContent=`எச்சரிக்கை: ${over.length} நாள் Sanction MD ${fmt(san)} kVA-ஐ மீறியது. அதிகபட்சம் ${fmt(mx[1].N)} kVA (${mx[0].slice(8,10)}-${mx[0].slice(5,7)}).`; }
+  else al.hidden=true;
+}
+function setDate(d){curDate=d;$('edate').value=d;fillForm();}
+$('edate').onchange=e=>{ if(e.target.value&&e.target.value.startsWith('2026'))setDate(e.target.value); };
+$('prevd').onclick=()=>{const i=DATES.indexOf(curDate); if(i>0)setDate(DATES[i-1]);};
+$('nextd').onclick=()=>{const i=DATES.indexOf(curDate); if(i<DATES.length-1)setDate(DATES[i+1]);};
+$('xg').innerHTML=[...XI,...XF].map(k=>`<label>${XLAB[k]}<input type="number" step="any" inputmode="decimal" id="${k}"></label>`).join('');
+[...FIELDS.map(f=>'f_'+f),...XI,...XF].forEach(id=>$(id).addEventListener('input',previewEntry));
+$('save').onclick=async()=>{
+  const r=readForm(); const m=$('emsg');
+  if(r.c==null||r.h==null||r.m==null||r.s.some(v=>v==null)){m.textContent='எல்லாக் கட்டங்களையும் நிரப்புங்கள்.';m.className='msg err';return;}
+  if(r.x&&!(r.x.f.c!=null&&r.x.f.h!=null&&r.x.f.m!=null&&r.x.f.s.every(q=>q!=null))){m.textContent='கூடுதல் வரிசையில் எல்லா Final கட்டங்களையும் நிரப்புங்கள் (அல்லது அனைத்தையும் காலியாக விடுங்கள்).';m.className='msg err';return;}
+  const p=prevOf(curDate);
+  const warn=[];
+  if(!r.x&&r.c<p.c)warn.push('kWh முந்தைய ரீடிங்கை விடக் குறைவு');
+  if(!r.x&&r.h<p.h)warn.push('kVAh முந்தைய ரீடிங்கை விடக் குறைவு');
+  if(!r.x)r.s.forEach((v,i)=>{if(v<p.s[i])warn.push(`C${i+1} முந்தைய ரீடிங்கை விடக் குறைவு`);});
+  await saveRec(curDate,r);
+  m.textContent='சேமிக்கப்பட்டது'+(warn.length?' – கவனம்: '+warn.join(', ')+' (கணக்கில் 0 ஆக எடுக்கப்படும்)':'');
+  m.className='msg'+(warn.length?' err':'');
+};
+$('del').onclick=async()=>{ await saveRec(curDate,null); fillForm(); $('emsg').textContent='அழிக்கப்பட்டது'; };
+
+/* ---------- month table ---------- */
+const MH=[['d','தேதி'],['B','Initial','g'],['C','Final','w','c'],['D','Diff','g'],['E','Consumption','g'],['F','Up to date','g'],
+ ['G','Initial','g'],['H','Final','w','h'],['I','Diff','g'],['J','Consumption','g'],['K','Up to date','g'],['L','PF','g'],['M','MD','w','m'],['N','MD×Mult','g']];
+function buildMonth(){
+  const mo=+$('msel').value, dates=DATES.filter(d=>+d.slice(5,7)-1===mo);
+  let h='<thead><tr><th class="d grp" rowspan="2">தேதி</th><th class="grp" colspan="5">kWh</th><th class="grp" colspan="9">kVAh</th>'
+   +['Initial','Final','Diff','Consumption','Up to date'].map((t,i)=>`<th class="grp ${t==='Final'?'':'g'}" colspan="5">${t} (C1–C5)</th>`).join('')+'<th class="grp g" colspan="2">Total</th></tr><tr>';
+  const sub=(t,g)=>`<th class="sub ${g?'g':''}">${t}</th>`;
+  h+=['Initial','Final','Diff','Consumption','Up to date'].map((t,i)=>sub(t,t!=='Final')).join('');
+  h+=['Initial','Final','Diff','Consumption','Up to date','PF','MD','MD×Mult'].map(t=>sub(t,!['Final','MD'].includes(t))).join('')+'<th class="sub"></th>'.slice(0,0);
+  // fix header counts: kVAh block has 8 columns
+  h=h.replace('colspan="9">kVAh','colspan="8">kVAh');
+  for(let g=0;g<5;g++)for(let i=1;i<=5;i++)h+=sub('C'+i,g!==1);
+  h+=sub('Total (AN)',1)+sub('Main − Total (AO)',1)+'</tr></thead><tbody>';
+  for(const d of dates){
+    const rx=norm(eff(d)); const hasX=rx&&rx.x&&done(rx.x.f);
+    if(hasX) h+=rowHTML(d,true);
+    h+=rowHTML(d,false);
+  }
+  $('mt').innerHTML=h+'</tbody>';
+  bindMonth();
+}
+function rowHTML(d,x){
+    const k=x?d+'x':d, mo=+d.slice(5,7)-1; let h='';
+    const gc=(d_,kk)=>`<td class="g" data-k="${kk}"></td>`;
+    const inCell=(d_,f)=>x?`<td class="in st" data-sk="${f}"></td>`:`<td class="in"><input type="number" step="any" inputmode="decimal" data-f="${f}"></td>`;
+    h+=`<tr data-d="${d}" data-key="${k}"${x?' data-x="1"':''}><td class="d">${d.slice(8)}-${d.slice(5,7)}${x?' <span class="badge">கூடுதல்</span>':''}</td>`
+    +['B','C','D','E','F'].map(k=>k==='C'?inCell(d,'c'):gc(d,k)).join('')
+    +['G','H','I','J','K','L','M','N'].map(k=>k==='H'?inCell(d,'h'):k==='M'?inCell(d,'m'):gc(d,k)).join('')
+    +[0,1,2,3,4].map(i=>gc(d,'O'+i)).join('')+[0,1,2,3,4].map(i=>inCell(d,'s'+i)).join('')
+    +[0,1,2,3,4].map(i=>gc(d,'Y'+i)).join('')+[0,1,2,3,4].map(i=>gc(d,'AD'+i)).join('')+[0,1,2,3,4].map(i=>gc(d,'AI'+i)).join('')
+    +gc(d,'AN')+gc(d,'AO')+'</tr>';
+    return h;
+}
+function bindMonth(){
+  $('mt').querySelectorAll('input').forEach(inp=>{
+    inp.onchange=()=>{ const tr=inp.closest('tr'),d=tr.dataset.d; const rec={c:null,h:null,m:null,s:[null,null,null,null,null]};
+      tr.querySelectorAll('input').forEach(i=>{const v=i.value===''?null:parseFloat(i.value); if(i.dataset.f[0]==='s')rec.s[+i.dataset.f[1]]=v; else rec[i.dataset.f]=v;});
+      rec.x=(norm(eff(d))||{}).x||undefined; if(!rec.x)delete rec.x;
+      if(rec.c==null&&rec.h==null&&rec.m==null&&rec.s.every(v=>v==null))saveRec(d,null); else saveRec(d,rec); };
+  });
+  fillMonthValues(true);
+}
+function fillMonthValues(setInputs){
+  const mo=+$('msel').value;
+  $('mt').querySelectorAll('tbody tr').forEach(tr=>{
+    const d=tr.dataset.d, isX=!!tr.dataset.x, c=calc.get(tr.dataset.key), r=isX&&c?c.r:norm(eff(d));
+    if(isX){ tr.querySelectorAll('td.st').forEach(td=>{const f=td.dataset.sk; td.style.padding='6px 8px'; td.textContent=c?fmt(f[0]==='s'?c.r.s[+f[1]]:c.r[f]):'';}); }
+    tr.classList.toggle('empty',!c);
+    if(setInputs||true) tr.querySelectorAll('input').forEach(i=>{ if(document.activeElement===i)return; const f=i.dataset.f; const v=r?(f[0]==='s'?r.s[+f[1]]:r[f]):null; i.value=v??''; });
+    const p=c?c.prev:prevOf(d);
+    const vals=c?{B:p.c,D:c.D,E:c.E,F:c.F,G:p.h,I:c.I,J:c.J,K:c.K,L:c.L==null?null:fmt(c.L,3),N:c.N,AN:c.AN,AO:c.AO}:{B:p.c,G:p.h};
+    for(let i=0;i<5;i++){vals['O'+i]=p.s[i]; if(c){vals['Y'+i]=c.Y[i];vals['AD'+i]=c.AD[i];vals['AI'+i]=c.AI[i];}}
+    tr.querySelectorAll('td.g').forEach(td=>{const v=vals[td.dataset.k]; td.textContent=typeof v==='string'?v:fmt(v); td.classList.toggle('neg',td.dataset.k==='AO'&&v!=null&&Math.abs(v)>0.5); td.classList.toggle('over',td.dataset.k==='N'&&!!sanMD()&&v>sanMD());});
+  });
+}
+
+/* ---------- summary ---------- */
+function buildSummary(){
+  const rows=MN.map((n,mo)=>{
+    const ds=[...calc.keys()].filter(d=>+d.slice(5,7)-1===mo);
+    const dayN=ds.filter(k=>!k.endsWith('x')).length; if(!ds.length)return null;
+    const first=calc.get(ds[0]),last=calc.get(ds[ds.length-1]);
+    return {n,days:dayN,E:last.F,J:last.K,PF:last.K?last.F/last.K:null,MD:Math.max(...ds.map(d=>calc.get(d).N)),AI:last.AI,AN:last.AN,AO:last.AO,open:first.prev.s,close:last.r.s,oc:first.prev.c,cc:last.r.c};
+  });
+  const R=rows.filter(Boolean);
+  const PK=slotIdx(RT('ps')),NI=slotIdx(RT('ns')),NM=[0,1,2,3,4].filter(i=>!PK.includes(i)&&!NI.includes(i)); const sI=(a,ix)=>ix.reduce((t,i)=>t+a[i],0);
+  const th=a=>'<thead><tr>'+a.map(x=>`<th>${x}</th>`).join('')+'</tr></thead>';
+  let h=th(['மாதம்','நாட்கள்','Main kWh','kVAh','PF','Max MD (% of sanction)','C1','C2','C3','C4','C5','Total','Main − Total','Peak (C1+C2)','Normal (C4)','Night (C5)'])+'<tbody>';
+  R.forEach(x=>h+=`<tr><td class="l">${x.n}</td><td>${x.days}</td><td class="g">${fmt(x.E)}</td><td class="g">${fmt(x.J)}</td><td class="g">${x.PF==null?'–':fmt(x.PF,3)}</td><td class="g${sanMD()&&x.MD>sanMD()?' over':''}">${fmt(x.MD)}${sanMD()?` (${Math.round(x.MD/sanMD()*100)}%)`:''}</td>${x.AI.map(v=>`<td class="g">${fmt(v)}</td>`).join('')}<td class="g">${fmt(x.AN)}</td><td class="g">${fmt(x.AO)}</td><td class="g">${fmt(sI(x.AI,PK))}</td><td class="g">${fmt(sI(x.AI,NM))}</td><td class="g">${fmt(sI(x.AI,NI))}</td></tr>`);
+  if(R.length){const t=k=>R.reduce((a,x)=>a+x[k],0);
