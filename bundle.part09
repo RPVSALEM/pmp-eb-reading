@@ -1,0 +1,123 @@
+    h+=`<tr class="tot"><td class="l">மொத்தம்</td><td>${t('days')}</td><td class="g">${fmt(t('E'))}</td><td class="g">${fmt(t('J'))}</td><td class="g"></td><td class="g"></td>${[0,1,2,3,4].map(i=>`<td class="g">${fmt(R.reduce((a,x)=>a+x.AI[i],0))}</td>`).join('')}<td class="g">${fmt(t('AN'))}</td><td class="g">${fmt(t('AO'))}</td><td class="g">${fmt(R.reduce((a,x)=>a+sI(x.AI,PK),0))}</td><td class="g">${fmt(R.reduce((a,x)=>a+sI(x.AI,NM),0))}</td><td class="g">${fmt(R.reduce((a,x)=>a+sI(x.AI,NI),0))}</td></tr>`;}
+  $('st1').innerHTML=h+'</tbody>';
+  let g=th(['மாதம்','','Main kWh','C1','C2','C3','C4','C5'])+'<tbody>';
+  R.forEach(x=>g+=`<tr><td class="l" rowspan="2">${x.n}</td><td class="l">Opening</td><td class="g">${fmt(x.oc)}</td>${x.open.map(v=>`<td class="g">${fmt(v)}</td>`).join('')}</tr><tr><td class="l">Closing</td><td class="g">${fmt(x.cc)}</td>${x.close.map(v=>`<td class="g">${fmt(v)}</td>`).join('')}</tr>`);
+  $('st2').innerHTML=g+'</tbody>';
+}
+
+/* ---------- bill (EB method, as in the Nov 2026 HT bill) ---------- */
+const DEF={ind:7.5,peak:1.875,night:0.375,dem:608,min:90,tax:5,rent:4090,sgt:0.1,levy:0,ps:'1,2',ns:'5'};
+const RT=k=>{const v=profile['r_'+k]; return v!=null&&v!==''?v:DEF[k];};
+const slotIdx=t=>String(t).split(/[,\s]+/).map(x=>parseInt(x)-1).filter(i=>i>=0&&i<5);
+const r2=x=>Math.round(x*100)/100;
+const OAL=["C001 AMR Meter Reading Charges", "C002 O&M Charges", "C003 Transmission Charges", "C004 System Operation Charges", "C005 RKVAh Penalty", "C006 Import Energy Charges", "C007 Scheduling Charges", "C008 Other Charges", "C010 DSM Charges", "WHLC Wheeling Charges"];
+function computeBill(o){
+  const R=o.rates, g=o.gross, sol=o.solar;
+  const used=g.map((v,i)=>Math.min(v,Math.max(0,sol[i]||0)));
+  const net=g.map((v,i)=>v-used[i]);
+  const sum=(a,idx)=>idx.reduce((t,i)=>t+a[i],0);
+  const netTot=net.reduce((a,b)=>a+b,0), peakNet=sum(net,slotIdx(R.ps)), nightNet=sum(net,slotIdx(R.ns)), usedTot=used.reduce((a,b)=>a+b,0);
+  const uInd=Math.round(netTot), uPk=Math.round(peakNet), uNi=Math.round(nightNet);
+  const e1=r2(uInd*R.ind), e2=r2(uPk*R.peak), e3=r2(uNi*R.night), eTot=r2(e1+e2-e3);
+  const san=o.san||0, rec=o.recMD;
+  const billedMD=san?Math.max(rec,san*R.min/100):rec;
+  const dem=r2(billedMD*R.dem), de=r2(eTot+dem);
+  const levyUnits=san&&rec>san?rec-san:0, levy=r2(levyUnits*R.levy);
+  const rent=+R.rent||0;
+  const etaxBase=netTot*R.ind+peakNet*R.peak+rec*R.dem, etax=r2(etaxBase*R.tax/100);
+  const raw=de+levy+rent+etax, assess=Math.round(raw), rounding=r2(assess-raw);
+  const sgt=Math.round(usedTot*R.sgt), oa=+o.oa||0, net_=assess+oa+sgt;
+  return {used,net,netTot,peakNet,nightNet,usedTot,uInd,uPk,uNi,e1,e2,e3,eTot,billedMD,rec,dem,de,levyUnits,levy,rent,etaxBase,etax,rounding,assess,oa,sgt,net:net_,netSlots:net};
+}
+const fm=x=>Number(x).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
+$('bsel').innerHTML=MN.map((n,i)=>`<option value="${i}">${n}</option>`).join('');
+const bkey=()=>'2026-'+String(+$('bsel').value+1).padStart(2,'0');
+function defaultBillMonth(){ const ks=[...calc.keys()]; if(!ks.length)return 0; const l=ks[ks.length-1].slice(0,10); const mo=+l.slice(5,7)-1; const dim=new Date(2026,mo+1,0).getDate(); return (+l.slice(8)<dim&&mo>0)?mo-1:mo; }
+let bsInit=false;
+function fillBill(force){
+  if(!bsInit&&calc.size){ $('bsel').value=defaultBillMonth(); bsInit=true; }
+  const b=bills[bkey()]||{}; const set=(id,v)=>{const e=$(id); if(force||document.activeElement!==e)e.value=v??'';};
+  for(let i=0;i<5;i++){set('b_s'+i,(b.solar||[])[i]); set('b_g'+i,(b.g||[])[i]);} OAL.forEach((_,i)=>set('b_oa'+i,(b.oa||[])[i])); set('b_md',b.md); set('b_act',b.act);
+  buildBill();
+}
+function buildBill(){
+  const mo=+$('bsel').value, ks=[...calc.keys()].filter(k=>+k.slice(5,7)-1===mo);
+  if(!ks.length){ $('bslot').innerHTML=''; $('bbig').innerHTML=''; $('bt').innerHTML=''; $('bpart').textContent='இந்த மாதத்துக்கு ரீடிங் இல்லை'; return; }
+  const last=calc.get(ks[ks.length-1]); const days=ks.filter(k=>!k.endsWith('x')).length, dim=new Date(2026,mo+1,0).getDate();
+  $('bpart').textContent=days<dim?`மாதம் முடியவில்லை: ${days}/${dim} நாட்கள் மட்டும் – தொகை இறுதி அல்ல`:'';
+  const v=id=>{const x=$(id).value;return x===''?null:parseFloat(x);};
+  const solar=[0,1,2,3,4].map(i=>v('b_s'+i)||0);
+  const R={ind:+RT('ind'),peak:+RT('peak'),night:+RT('night'),dem:+RT('dem'),min:+RT('min'),tax:+RT('tax'),rent:+RT('rent'),sgt:+RT('sgt'),levy:+RT('levy'),ps:RT('ps'),ns:RT('ns')};
+  const sheetMD=Math.max(...ks.map(k=>calc.get(k).N)); const recMD=v('b_md')!=null?v('b_md'):sheetMD; const gross=last.AI.map((x,i)=>v('b_g'+i)!=null?v('b_g'+i):x); const oaV=OAL.map((_,i)=>v('b_oa'+i)||0); const oaTot=oaV.reduce((a,b)=>a+b,0); $('b_oat').textContent=fm(oaTot);
+  const B=computeBill({gross,solar,recMD,san:profile.sm,oa:oaTot,rates:R});
+  const pk=slotIdx(R.ps), ni=slotIdx(R.ns);
+  let h='<thead><tr><th>Slot</th><th>வகை</th><th>ஷீட் Gross</th><th>பில் Gross</th><th>Solar கழிவு</th><th>Net units</th></tr></thead><tbody>';
+  for(let i=0;i<5;i++)h+=`<tr><td class="l">C${i+1}</td><td class="l">${pk.includes(i)?'Peak':ni.includes(i)?'Night':'Normal'}</td><td class="g num">${fm(last.AI[i])}</td><td class="g num">${fm(gross[i])}</td><td class="g num">${fm(B.used[i])}</td><td class="g num">${fm(B.netSlots[i])}</td></tr>`;
+  h+=`<tr class="tot"><td class="l" colspan="2">மொத்தம்</td><td class="g num">${fm(last.AI.reduce((a,b)=>a+b,0))}</td><td class="g num">${fm(gross.reduce((a,b)=>a+b,0))}</td><td class="g num">${fm(B.usedTot)}</td><td class="g num">${fm(B.netTot)}</td></tr></tbody>`;
+  $('bslot').innerHTML=h;
+  $('bbig').innerHTML=`Net Amount Payable<b>₹ ${fm(B.net)}</b>`;
+  const row=(n,l,c,a,cls)=>`<tr class="${cls||''}"><td class="l">${n}</td><td class="l">${l}</td><td class="num">${c??''}</td><td class="num">${a==null?'':fm(a)}</td></tr>`;
+  let t='<thead><tr><th>#</th><th>விவரம்</th><th>Units / kVA</th><th>தொகை (₹)</th></tr></thead><tbody>';
+  t+=row(1,`Industrial Consumption @ ₹${R.ind}`,fm(B.uInd),B.e1)+row(2,`Peak Hour @ ₹${R.peak}`,fm(B.uPk),B.e2)+row(3,`Night Hour rebate @ ₹${R.night} (−)`,fm(B.uNi),-B.e3)
+   +row(9,'Total Energy Charges','',B.eTot,'tot')
+   +row(10,`Demand Charges @ ₹${R.dem}/kVA (பதிவான ${fm(B.rec)}, 90% Sanction ${fm((profile.sm||0)*R.min/100)})`,fm(B.billedMD),B.dem)
+   +row(11,'Total Demand and Energy Charges','',B.de,'tot')
+   +row(12,'Meter Rent','',B.rent)+row(14,'Levy for exceeding contract demand',fm(B.levyUnits)+' kVA',B.levy)
+   +row(18,`Electricity Tax ${R.tax}%`,'',B.etax)+row('','Rounding off','',B.rounding)
+   +row(21,'Assessment Amount','',B.assess,'tot')+row(22,'OA Adjustment Charges (Not Affecting)','',B.oa)+OAL.map((l,i)=>oaV[i]?row('','&nbsp;&nbsp;'+l,'',oaV[i]):'').join('')
+   +row(24,`Self Generation Tax @ ₹${R.sgt}/solar unit`,fm(B.usedTot),B.sgt)
+   +row('','Net Amount Payable','',B.net,'big')+'</tbody>';
+  $('bt').innerHTML=t;
+  const act=v('b_act'); let note='ஷீட் Gross = C1–C5 தினசரி ரீடிங் வித்தியாசம் ×'+MULT+'; "EB Gross" உள்ளிட்டால் அதுவே பில் கணக்கில் வரும். Solar கழிவு ஒவ்வொரு Slot-இலும் அதன் Gross units-ஐ மீறாது.';
+  if(act!=null)note+=` EB பில் ₹${fm(act)}; வித்தியாசம் ₹${fm(B.net-act)}. (EB பில் 4 தசம ரீடிங் எடுக்கும்; ஷீட் 2 தசமம். மேலே EB Gross, EB MD உள்ளிட்டால் வித்தியாசம் மறையும்.)`;
+  if(profile.sm&&B.rec>profile.sm&&profile.r_levy==null)note+=' கவனம்: Sanction MD மீறப்பட்டது; Levy விகிதம் அமைக்கப்படவில்லை (0 எனக் கணக்கு).';
+  $('bnote').textContent=note;
+}
+$('bsel').onchange=()=>fillBill(true);
+[...[0,1,2,3,4].map(i=>'b_s'+i),...[0,1,2,3,4].map(i=>'b_g'+i),...OAL.map((_,i)=>'b_oa'+i),'b_md','b_act'].forEach(id=>$(id).addEventListener('input',buildBill));
+$('bsave').onclick=async()=>{
+  const v=id=>{const x=$(id).value;return x===''?null:parseFloat(x);};
+  const rec={solar:[0,1,2,3,4].map(i=>v('b_s'+i)),g:[0,1,2,3,4].map(i=>v('b_g'+i)),oa:OAL.map((_,i)=>v('b_oa'+i)),md:v('b_md'),act:v('b_act')}; const k=bkey(); bills[k]=rec;
+  if(dbH){ try{ await dbH.collection('bills').doc(k).set(rec); }catch(e){ $('bmsg').textContent='சேமிக்க முடியவில்லை'; return; } }
+  else localSave('b',k);
+  $('bmsg').textContent='சேமிக்கப்பட்டது';
+};
+
+/* ---------- Android app layer (only active inside the APK WebView) ---------- */
+const NATIVE=!!window.EBNative;
+const PEND={}; let PID=0, tm={}, cfg={};
+window.__resp=(id,s)=>{ const f=PEND[id]; if(f){ delete PEND[id]; f(JSON.parse(s)); } };
+function call(cmd,args){ return new Promise(res=>{ const id=++PID; PEND[id]=res;
+  try{ window.EBNative.postMessage(JSON.stringify({id,cmd,args:args||{}})); }catch(e){ delete PEND[id]; res({error:String(e)}); return; }
+  setTimeout(()=>{ if(PEND[id]){ delete PEND[id]; res({error:'timeout'}); } },cmd==='gemini'?150000:70000); }); }
+let ptm=null;
+function persist(){ if(!NATIVE)return; clearTimeout(ptm); ptm=setTimeout(()=>{ call('save',{text:JSON.stringify({data:{edits,profile,bills,tm},cfg})}); },300); }
+function localSave(kind,key){
+  if(NATIVE){ tm[kind+':'+key]=Date.now(); persist(); scheduleSync(); return; }
+  try{ if(kind==='e')localStorage.setItem('eb26',JSON.stringify(edits)); if(kind==='p')localStorage.setItem('eb26p',JSON.stringify(profile)); if(kind==='b')localStorage.setItem('eb26b',JSON.stringify(bills)); }catch(e){}
+}
+function mergeRemote(r){ let ch=false; const rt=r.tm||{};
+  for(const k in rt){ if(rt[k]>(tm[k]||0)){ const kind=k[0], key=k.slice(2);
+    if(kind==='e'){ const v=(r.edits||{})[key]; edits[key]=v===undefined?null:v; }
+    else if(kind==='p'){ profile=r.profile||{}; }
+    else if(kind==='b'){ const v=(r.bills||{})[key]; if(v===undefined)delete bills[key]; else bills[key]=v; }
+    tm[k]=rt[k]; ch=true; } }
+  return ch; }
+const setDr=(t,err)=>{ const e=$('dr_msg'); if(e){ e.textContent=t; e.className='msg'+(err?' err':''); } };
+let syncing=false, stimer=null;
+function scheduleSync(){ if(!NATIVE||!cfg.drive)return; clearTimeout(stimer); stimer=setTimeout(()=>driveSync(),4000); }
+async function driveSync(){
+  if(syncing||!cfg.drive)return; syncing=true; setDr('Drive ஒத்திசைவு…');
+  try{
+    const d=await call('driveDown'); if(d.error)throw d.error;
+    if(d.text){ let r={}; try{ r=JSON.parse(d.text); }catch(e){} if(mergeRemote(r)){ persist(); applyProfile(); refreshAll(true); } }
+    const u=await call('driveUp',{text:JSON.stringify({edits,profile,bills,tm})}); if(u.error)throw u.error;
+    setDr('Drive: ஒத்திசைந்தது ✓ '+new Date().toLocaleTimeString()); $('status').textContent='சேமிப்பு: Google Drive ✓';
+  }catch(e){ setDr('Drive பிழை: '+e,true); $('status').textContent='Drive பிழை – போனில் சேமிக்கப்பட்டது'; }
+  syncing=false; }
+async function pickFile(mode){
+  const r=await call('drivePick',{mode}); if(!r||r.error){ setDr('பிழை: '+(r&&r.error),true); return; }
+  if(!r.ok){ setDr('தேர்வு ரத்து செய்யப்பட்டது',true); return; }
+  cfg.drive=true; persist(); setDr('Drive கோப்பு இணைக்கப்பட்டது: '+(r.name||'')); await driveSync();
+}
+/* ---- Gemini reading of the notebook photo ---- */
