@@ -1,0 +1,86 @@
+name: Build PMP EB Reading APK
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Join bundle parts, unpack and check
+        run: |
+          parts=$(find . -name 'bundle.part*' -not -path './.git/*' | sort)
+          n=$(echo "$parts" | grep -c bundle.part || true)
+          echo "$parts"
+          if [ "$n" -ne 11 ]; then echo "PARTS: expected 11 files bundle.part01..bundle.part11, found $n"; exit 1; fi
+          cat $parts > bundle.txt
+          python3 - <<'PY'
+          import re, os
+          t = open('bundle.txt', encoding='utf8', newline='').read()
+          if not t.rstrip().endswith('@@@END@@@'):
+              raise SystemExit('bundle.txt INCOMPLETE (end marker missing) - upload it again')
+          os.makedirs('src_flat', exist_ok=True)
+          parts = re.split(r'^@@@FILE (.+?)@@@\n', t, flags=re.M)
+          for i in range(1, len(parts), 2):
+              body = parts[i + 1].replace('@@@END@@@\n', '')
+              open('src_flat/' + parts[i], 'w', encoding='utf8', newline='').write(body)
+              print(parts[i], len(body.encode()), 'bytes')
+          PY
+          for n in pubspec.yaml main.dart AndroidManifest.xml MainActivity.kt keystore.b64 data.json index.html; do
+            test -s "src_flat/$n" || { echo "MISSING in bundle: $n"; exit 1; }
+          done
+          python3 -c "import json;d=json.load(open('src_flat/data.json'));assert len(d['days'])>300"
+          grep -q parseText src_flat/index.html
+          tail -c 40 src_flat/index.html | grep -q "</script>"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - name: Create Flutter project and put our files in place
+        run: |
+          flutter create --org com.pmp --project-name ebreading --platforms android build_app
+          rm -rf build_app/test build_app/lib build_app/assets
+          mkdir -p build_app/lib build_app/assets
+          cp src_flat/pubspec.yaml build_app/pubspec.yaml
+          cp src_flat/main.dart build_app/lib/main.dart
+          cp src_flat/index.html src_flat/data.json build_app/assets/
+          cp src_flat/AndroidManifest.xml build_app/android/app/src/main/AndroidManifest.xml
+          mkdir -p build_app/android/app/src/main/kotlin/com/pmp/ebreading
+          cp src_flat/MainActivity.kt build_app/android/app/src/main/kotlin/com/pmp/ebreading/MainActivity.kt
+          for f in build_app/android/app/build.gradle build_app/android/app/build.gradle.kts; do
+            if [ -f "$f" ]; then
+              sed -i 's/minSdk = flutter.minSdkVersion/minSdk = 26/; s/minSdkVersion flutter.minSdkVersion/minSdkVersion 26/' "$f"
+            fi
+          done
+      - name: Turn off lint check
+        run: |
+          for f in build_app/android/app/build.gradle.kts build_app/android/app/build.gradle; do
+            if [ -f "$f" ]; then
+              case "$f" in
+                *.kts) sed -i '0,/^android {/s//android {\n    lint {\n        checkReleaseBuilds = false\n        abortOnError = false\n    }/' "$f" ;;
+                *) sed -i '0,/^android {/s//android {\n    lint {\n        checkReleaseBuilds false\n        abortOnError false\n    }/' "$f" ;;
+              esac
+            fi
+          done
+      - name: Fixed signing key
+        run: |
+          mkdir -p ~/.android
+          base64 -d src_flat/keystore.b64 > ~/.android/debug.keystore
+      - name: Build
+        working-directory: build_app
+        run: |
+          flutter pub get
+          flutter build apk --release
+          cp build/app/outputs/flutter-apk/app-release.apk build/PMP-EB-Reading.apk
+      - name: Publish APK
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: pmp-build-${{ github.run_number }}
+          name: PMP EB Reading build ${{ github.run_number }}
+          files: build_app/build/PMP-EB-Reading.apk
