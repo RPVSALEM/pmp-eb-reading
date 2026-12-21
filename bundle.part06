@@ -1,3 +1,80 @@
+nav button[aria-selected="true"]{background:var(--accent)}
+#home .hero{background:linear-gradient(160deg,var(--hero-a),var(--hero-b));border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:10px;align-items:center;text-align:center;color:var(--hero-fg)}
+.hero .ttl{display:flex;gap:10px;align-items:center;justify-content:center}
+.hero .ttl svg{width:48px;height:48px;fill:#ffd23f;stroke:#b8860b;stroke-width:.6}
+.hero .t1{font-size:1.5rem;font-weight:800;line-height:1.1}.hero .t2{font-size:1.5rem;font-weight:800;line-height:1.1;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.25)}
+.hero .pill{background:#ffe14d;color:#4a3a00;font-weight:700;border-radius:999px;padding:5px 14px;font-size:.85rem}
+.meter{width:150px;max-width:60%}
+#home .today{background:linear-gradient(160deg,var(--hero-b),var(--hero-a));color:var(--hero-fg);border-radius:16px;padding:12px 14px;margin:12px 0;display:flex;gap:12px;align-items:center}
+.today .big{font-size:1.9rem;font-weight:800;font-family:var(--num);font-variant-numeric:tabular-nums;line-height:1.1}
+.today .sm{font-size:.9rem;font-weight:600}
+.today svg{width:44px;height:44px;fill:var(--hero-fg);flex:none}
+#home h2.mm{text-align:center;margin:4px 0 10px;font-size:1.05rem;background:linear-gradient(90deg,var(--hero-b),var(--hero-a));color:var(--hero-fg);padding:8px;border-radius:12px}
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.tile{font:inherit;background:var(--tile);color:var(--fg);border:1px solid var(--line);border-radius:16px;padding:14px 10px;display:flex;flex-direction:column;align-items:center;gap:8px;cursor:pointer;font-weight:700;text-align:center;box-shadow:0 2px 0 var(--line)}
+.tile[hidden]{display:none}
+.tile small{display:block;font-weight:400;font-size:.72rem;color:var(--muted)}
+.tile svg{width:36px;height:36px;fill:var(--accent)}
+.tile .ic{width:36px;height:36px;border-radius:50%;border:3px solid var(--accent);color:var(--accent);display:flex;align-items:center;justify-content:center;font-size:1.3rem;font-weight:800}
+.tile:active{transform:translateY(1px)}
+.tagline{text-align:center;font-style:italic;color:var(--muted);margin:14px 0 0}
+#login{position:fixed;inset:0;z-index:99;background:linear-gradient(180deg,#b9ecb0,#58c070);display:none;overflow:auto;padding:24px 16px}
+#login .box{max-width:420px;margin:30px auto;background:#fff;color:#123;border-radius:18px;padding:20px;box-shadow:0 6px 24px #0003}
+#login h1{font-size:1.2rem;margin:0 0 4px;color:#1d6b3a} #login p{margin:6px 0}
+#login input,#login select{width:100%;font:inherit;padding:10px;margin:6px 0;border:1px solid #9bc;border-radius:8px;box-sizing:border-box;background:#fff;color:#123}
+#login .btn{width:100%;margin-top:8px} #lg_msg{color:#b00020;font-weight:600}
+.urow{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--input-line)}
+</style>
+<div class="wrap">
+<header>
+  <div id="topbar" hidden><button id="tb_back" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M20 11H7.8l5.6-5.6L12 4l-8 8 8 8 1.4-1.4L7.8 13H20z"/></svg></button><div id="tb_title"></div><button id="tb_home" aria-label="Home"><svg viewBox="0 0 24 24"><path d="M12 3 2 12h3v8h5v-6h4v6h5v-8h3z"/></svg></button></div>
+  <div id="statusline"><small id="who"></small> <small id="status">ஏற்றுகிறது…</small></div>
+  <div id="banner"></div>
+  <div id="alert" role="alert" hidden></div>
+  <nav role="tablist">
+    <button role="tab" data-tab="prof" aria-selected="false">நிறுவன விவரம்</button>
+    <button role="tab" data-tab="entry" aria-selected="true">தினசரி உள்ளீடு</button>
+    <button role="tab" data-tab="month" aria-selected="false">மாத அட்டவணை</button>
+    <button role="tab" data-tab="sum" aria-selected="false">மாதச் சுருக்கம்</button>
+    <button role="tab" data-tab="bill" aria-selected="false">பில் கணக்கு</button>
+    <button role="tab" data-tab="set" id="navset" aria-selected="false" hidden>அமைப்புகள்</button>
+  </nav>
+</header>
+<div class="legend"><span><i class="sw w"></i>வெள்ளை = நீங்கள் உள்ளிடுவது</span><span><i class="sw g"></i>பச்சை = தானாகக் கணக்காவது (ஃபார்முலா)</span></div>
+
+<section id="home">
+  <div class="hero">
+    <div class="ttl"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h6l-1 8 9-12h-6z"/></svg><div><div class="t1">PMP Textile</div><div class="t2">Spinning Mill</div></div></div>
+    <span class="pill">Energy Monitoring System</span>
+    <svg class="meter" viewBox="0 0 160 110" aria-hidden="true"><rect x="8" y="6" width="144" height="98" rx="14" fill="#cfd8dc" stroke="#78909c" stroke-width="3"/><rect x="22" y="20" width="116" height="34" rx="6" fill="#263a2e"/><text id="hm_meter" x="80" y="45" text-anchor="middle" font-family="monospace" font-size="22" fill="#9dff9d">0000.00</text><text x="80" y="72" text-anchor="middle" font-size="11" fill="#37474f" font-family="sans-serif">kWh</text><circle cx="40" cy="88" r="6" fill="#78909c"/><circle cx="60" cy="88" r="6" fill="#78909c"/><rect x="100" y="82" width="40" height="12" rx="3" fill="#90a4ae"/></svg>
+  </div>
+  <div class="today"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h6l-1 8 9-12h-6z"/></svg><div><div class="sm" id="hm_label">இன்றைய ரீடிங்</div><div class="big"><span id="hm_kwh">–</span> kWh</div><div class="sm">PF : <span id="hm_pf">–</span> &nbsp;|&nbsp; MD : <span id="hm_md">–</span> kVA</div></div></div>
+  <h2 class="mm">Main Menu</h2>
+  <div class="tiles">
+    <button class="tile" data-go="prof"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21V7l7-4v6l6-3v15h2v2H3zm4-4h2v-2H7zm0-4h2v-2H7zm6 4h2v-2h-2zm0-4h2v-2h-2z"/></svg><span>Company Details<small>நிறுவன விவரம்</small></span></button>
+    <button class="tile" data-go="entry"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 4h-1V2h-2v2H8V2H6v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zm0 16H5V9h14zm-6-9h-2v2H9v2h2v2h2v-2h2v-2h-2z"/></svg><span>Daily Entry<small>தினசரி உள்ளீடு</small></span></button>
+    <button class="tile" data-go="month"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h18v18H3zm2 2v4h4V5zm6 0v4h8V5zM5 11v4h4v-4zm6 0v4h8v-4zM5 17v2h4v-2zm6 0v2h8v-2z"/></svg><span>Monthly Table<small>மாத அட்டவணை</small></span></button>
+    <button class="tile" data-go="sum"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16v2H4zm1-6h3v5H5zm5-5h3v10h-3zm5-4h3v14h-3z"/></svg><span>Monthly Summary<small>மாதச் சுருக்கம்</small></span></button>
+    <button class="tile" data-go="bill"><span class="ic">₹</span><span>Bill Calculation<small>பில் கணக்கு</small></span></button>
+    <button class="tile" data-go="set" id="tile_set" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.4 13a7.7 7.7 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.6 7.6 0 0 0-1.7-1L15 3h-4l-.4 2.9a7.6 7.6 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.7 7.7 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.6 7.6 0 0 0 1.7 1L11 21h4l.4-2.9a7.6 7.6 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/></svg><span>Settings &amp; Backup<small>அமைப்புகள்</small></span></button>
+  </div>
+  <p class="tagline">Monitor… Analyze… Save Energy…</p>
+</section>
+
+<section id="prof" hidden>
+  <div class="card"><h2>நிறுவனம் <span class="badge">Company</span></h2>
+    <div class="grid w">
+      <label>நிறுவனத்தின் பெயர்<input type="text" id="p_name" placeholder="எ.கா. ABC Industries Pvt Ltd"></label>
+      <label>EB சேவை இணைப்பு எண் (Service No.)<input type="text" id="p_cno"></label>
+      <label>Tariff<input type="text" id="p_tariff" placeholder="எ.கா. HT IA"></label>
+      <label>தொழிற்சாலை முகவரி<input type="text" id="p_addr"></label>
+      <label>நிர்வாக அலுவலக முகவரி<input type="text" id="p_addr2"></label>
+      <label>இமெயில்<input type="text" id="p_email" inputmode="email"></label>
+      <label>Supply Voltage<input type="text" id="p_volt" placeholder="எ.கா. 11 KV"></label>
+      <label>Meter Make<input type="text" id="p_meter"></label>
+      <label>EB Circle<input type="text" id="p_circle"></label>
+      <label>GSTIN<input type="text" id="p_gstin"></label>
+      <label>மொபைல் எண்<input type="text" id="p_mobile" inputmode="tel"></label>
     </div></div>
   <div class="card"><h2>அனுமதிக்கப்பட்ட அளவு <span class="badge">Sanction</span></h2>
     <div class="grid w">
@@ -31,101 +108,3 @@
       <label>Peak Slot எண்கள்<input type="text" id="q_ps" placeholder="1,2"></label>
       <label>Night Slot எண்<input type="text" id="q_ns" placeholder="5"></label>
     </div>
-    <p class="note">நவம்பர் 2026 பில்லில் இருந்து எடுத்த மதிப்புகள் முன்பே நிரப்பப்பட்டுள்ளன (Peak = C1+C2, Normal = C4, Night = C5, C3 = 0). விகிதம் மாறினால் இங்கே மாற்றவும்.</p></div>
-  <div class="row"><button class="btn" id="psave">சேமி</button><span class="msg" id="pmsg"></span></div>
-</section>
-
-<section id="entry">
-  <div class="row">
-    <label style="max-width:190px">தேதி<input type="date" id="edate" min="2026-01-01" max="2026-12-31"></label>
-    <button class="btn sec" id="prevd">◀ முந்தைய நாள்</button>
-    <button class="btn sec" id="nextd">அடுத்த நாள் ▶</button>
-  </div>
-  <div id="mdbig" role="alert" hidden></div>
-  <div class="card">
-    <h2>முதன்மை மீட்டர் <span class="badge">Final Reading</span></h2>
-    <div class="grid">
-      <label>C மொத்த kWh Final<input type="number" step="any" inputmode="decimal" id="f_c"></label>
-      <label>kVAh Final (H)<input type="number" step="any" inputmode="decimal" id="f_h"></label>
-      <label>MD (M)<input type="number" step="any" inputmode="decimal" id="f_m"></label>
-    </div>
-  </div>
-  <div class="card">
-    <h2>துணை மீட்டர்கள் <span class="badge">Final Reading C1–C5</span></h2>
-    <div class="grid">
-      <label>C1 Peak (T)<input type="number" step="any" inputmode="decimal" id="f_s0"></label>
-      <label>C2 Peak (U)<input type="number" step="any" inputmode="decimal" id="f_s1"></label>
-      <label>C3 – எப்போதும் 0 (V)<input type="number" step="any" inputmode="decimal" id="f_s2"></label>
-      <label>C4 Normal (W)<input type="number" step="any" inputmode="decimal" id="f_s3"></label>
-      <label>C5 Night (X)<input type="number" step="any" inputmode="decimal" id="f_s4"></label>
-    </div>
-  </div>
-  <details class="card" id="xd"><summary>கூடுதல் வரிசை – மீட்டர் மாற்றம் / இடையில் கூடுதல் ரீடிங் <span class="badge">தேதி இல்லாத வரிசை</span></summary>
-    <p class="note">இந்த நாளின் வரிசைக்கு முன் ஒரு கூடுதல் வரிசை சேர்க்கும். "தொடக்கம்" காலியாக இருந்தால் முந்தைய நாளின் Final தானாக வரும்.</p>
-    <div class="grid" id="xg"></div>
-  </details>
-  <div class="row"><button class="btn" id="save">சேமி</button><button class="btn sec" id="del">இந்த நாளை அழி</button><span class="msg" id="emsg"></span></div>
-  <div class="card"><h2>தானியங்கு கணக்கு <span class="badge">பச்சை</span></h2><div class="grid" id="prev"></div></div>
-</section>
-
-<section id="month" hidden>
-  <div class="row"><label style="max-width:200px">மாதம்<select id="msel"></select></label></div>
-  <div class="tw"><table id="mt"></table></div>
-  <p class="note">வெள்ளை கட்டத்தில் தட்டச்சு செய்து வெளியே தட்டினால் தானாகச் சேமிக்கப்படும்.</p>
-</section>
-
-<section id="sum" hidden>
-  <h2 style="font-size:1rem">மாதவாரி யூனிட்கள் (reading difference × Multiplier)</h2>
-  <div class="tw"><table class="sum" id="st1"></table></div>
-  <h2 style="font-size:1rem;margin-top:22px">துணை மீட்டர் ரீடிங்: மாத தொடக்கம் → முடிவு</h2>
-  <div class="tw"><table class="sum" id="st2"></table></div>
-  <p class="note">முழு நாட்களும் உள்ளிடப்பட்ட நாட்கள் மட்டுமே கணக்கில் சேரும்.</p>
-</section>
-
-<section id="bill" hidden>
-  <div class="row"><label style="max-width:200px">மாதம்<select id="bsel"></select></label><span class="msg" id="bpart"></span></div>
-  <div class="card"><h2>இந்த மாத உள்ளீடுகள் <span class="badge">வெள்ளை</span></h2>
-    <p class="note" style="margin:0 0 8px">Solar units (ஒவ்வொரு Slot-க்கும்) – மாதத்துக்கு ஒருமுறை உள்ளிடவும். காலியாக விட்டால் 0.</p>
-    <div class="grid">
-      <label>Solar C1<input type="number" step="any" inputmode="decimal" id="b_s0"></label>
-      <label>Solar C2<input type="number" step="any" inputmode="decimal" id="b_s1"></label>
-      <label>Solar C3<input type="number" step="any" inputmode="decimal" id="b_s2"></label>
-      <label>Solar C4<input type="number" step="any" inputmode="decimal" id="b_s3"></label>
-      <label>Solar C5<input type="number" step="any" inputmode="decimal" id="b_s4"></label>
-    </div>
-    <h2 style="margin-top:16px">OA Adjustment Charges ₹ <span class="badge">பில் கடைசிப் பக்கம் – மொத்த வரிசை</span></h2>
-    <p class="note" style="margin:0 0 8px">பில்லின் "Abstract for OA Adjustment Charges" பக்கத்தில் உள்ள ஒவ்வொரு கட்டணத்தின் "Total" தொகையை உள்ளிடவும். 0 என்றால் காலியாக விடவும்.</p>
-    <div class="grid w">
-      <label>C001 AMR Meter Reading Charges<input type="number" step="any" inputmode="decimal" id="b_oa0"></label>
-      <label>C002 O&M Charges<input type="number" step="any" inputmode="decimal" id="b_oa1"></label>
-      <label>C003 Transmission Charges<input type="number" step="any" inputmode="decimal" id="b_oa2"></label>
-      <label>C004 System Operation Charges<input type="number" step="any" inputmode="decimal" id="b_oa3"></label>
-      <label>C005 RKVAh Penalty<input type="number" step="any" inputmode="decimal" id="b_oa4"></label>
-      <label>C006 Import Energy Charges<input type="number" step="any" inputmode="decimal" id="b_oa5"></label>
-      <label>C007 Scheduling Charges<input type="number" step="any" inputmode="decimal" id="b_oa6"></label>
-      <label>C008 Other Charges<input type="number" step="any" inputmode="decimal" id="b_oa7"></label>
-      <label>C010 DSM Charges<input type="number" step="any" inputmode="decimal" id="b_oa8"></label>
-      <label>WHLC Wheeling Charges<input type="number" step="any" inputmode="decimal" id="b_oa9"></label>
-    </div>
-    <p class="note">மொத்த OA கட்டணம்: ₹ <b id="b_oat">0.00</b></p>
-    <h2 style="margin-top:16px">EB பில் மதிப்புகள் (4 தசமம்) <span class="badge">விருப்பம்</span></h2>
-    <p class="note" style="margin:0 0 8px">பில்லின் Working Sheet-இல் "Consumption Summed" வரிசையில் உள்ள Slot யூனிட்களையும், பதிவான MD-யையும் உள்ளிட்டால், ஆப் ஷீட் மதிப்புக்குப் பதிலாக இவற்றை எடுத்து EB பில்லுடன் சரியாகப் பொருந்தும்.</p>
-    <div class="grid">
-      <label>EB Gross C1<input type="number" step="any" inputmode="decimal" id="b_g0"></label>
-      <label>EB Gross C2<input type="number" step="any" inputmode="decimal" id="b_g1"></label>
-      <label>EB Gross C3<input type="number" step="any" inputmode="decimal" id="b_g2"></label>
-      <label>EB Gross C4<input type="number" step="any" inputmode="decimal" id="b_g3"></label>
-      <label>EB Gross C5<input type="number" step="any" inputmode="decimal" id="b_g4"></label>
-      <label>EB பதிவான MD (kVA)<input type="number" step="any" inputmode="decimal" id="b_md"></label>
-    </div>
-    <div class="grid w" style="margin-top:10px">
-      <label>EB பில்லில் வந்த Net Amount ₹ (ஒப்பிட)<input type="number" step="any" inputmode="decimal" id="b_act"></label>
-    </div>
-    <div class="row"><button class="btn" id="bsave">சேமி</button><span class="msg" id="bmsg"></span></div>
-  </div>
-  <div class="card"><h2>Slot வாரி யூனிட்கள் <span class="badge">பச்சை</span></h2><div class="tw"><table class="sum" id="bslot"></table></div></div>
-  <div id="bbig"></div>
-  <div class="tw"><table class="sum" id="bt"></table></div>
-  <p class="note" id="bnote"></p>
-</section>
-<section id="set" hidden>
