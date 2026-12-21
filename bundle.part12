@@ -1,0 +1,99 @@
+const MFIELDS=[['date','தேதி (dd-mm-yy)','text'],['c','kWh மொத்தம் (C)'],['c1','C1'],['c2','C2'],['c4','C4'],['c5','C5'],['kvah','kVAh மொத்தம்'],['k1','kVAh C1'],['k2','kVAh C2'],['k4','kVAh C4'],['k5','kVAh C5'],['m0','MD 1'],['m1','MD 2'],['m2','MD 3'],['m3','MD 4'],['m4','MD 5'],['m5','MD 6']];
+function manualEntry(b64){ return new Promise(res=>{ const box=$('rv');
+  box.innerHTML=`<div class="card"><h2>புதிய படம் – ரீடிங்கை பார்த்து உள்ளிடவும்</h2><img src="data:image/jpeg;base64,${b64}" style="max-width:100%;border:1px solid var(--line);border-radius:6px"><p class="note">படத்தில் <b>கடைசி (வலப்புறம்)</b> நெடுவரிசையின் எண்களை உள்ளிடவும். கூட்டுத்தொகை சரிபார்ப்பு தானாக நடக்கும்; தவறு என்றால் சேர்க்காது.</p><div class="grid w">${MFIELDS.map(f=>`<label>${f[1]}<input id="mf_${f[0]}" type="${f[2]||'number'}" step="any" inputmode="decimal"></label>`).join('')}</div><div class="row"><button class="btn" id="mf_ok">சரிபார்</button><button class="btn sec" id="mf_no">படத்தை நீக்கு</button></div></div>`;
+  $('mf_ok').onclick=()=>{ const g=id=>$('mf_'+id).value.trim(), v=id=>g(id)===''?null:parseFloat(g(id)); const col={date:g('date'),c:v('c'),c1:v('c1'),c2:v('c2'),c3:0,c4:v('c4'),c5:v('c5'),kvah:v('kvah'),k1:v('k1'),k2:v('k2'),k3:0,k4:v('k4'),k5:v('k5'),md:[0,1,2,3,4,5].map(i=>v('m'+i)).filter(x=>x!=null)}; box.innerHTML=''; res([col]); };
+  $('mf_no').onclick=()=>{ box.innerHTML=''; res(null); }; }); }
+function parseText(t){
+  const dm=/(\d{1,2})\s*[-\/.]\s*(\d{1,2})\s*[-\/.]\s*(\d{2,4})/.exec(t); if(!dm)return {err:'தேதி (dd-mm-yy) கிடைக்கவில்லை'};
+  const nums=(t.replace(dm[0],' ').match(/-?\d+(?:\.\d+)?/g)||[]).map(Number);
+  if(nums.length===8||nums.length===7){ const n=nums.length===7?[nums[0],nums[1],nums[2],0,nums[3],nums[4],nums[5],nums[6]]:nums; return {cols:[{date:dm[0].replace(/\s/g,''),c:n[0],c1:n[1],c2:n[2],c3:n[3],c4:n[4],c5:n[5],kvah:n[6],md:[n[7]]}]}; }
+  let a; if(nums.length===18)a=nums; else if(nums.length===30)a=[...nums.slice(7,13),...nums.slice(15,21),...nums.slice(24,30)];
+  else return {err:'தேதிக்குப் பின் 8 எண்கள் தேவை (C, C1, C2, C3, C4, C5, kVAh, MD); '+nums.length+' கிடைத்தன'};
+  return {cols:[{date:dm[0].replace(/\s/g,''),c:a[0],c1:a[1],c2:a[2],c3:a[3],c4:a[4],c5:a[5],kvah:a[6],k1:a[7],k2:a[8],k3:a[9],k4:a[10],k5:a[11],md:a.slice(12,18)}]};
+}
+let checking=false;
+async function checkPending(){
+  if(!NATIVE||checking)return; checking=true;
+  try{
+    const ev=await call('waEvents'); if(ev&&ev.lines&&ev.lines.length)addLog(ev.lines);
+    const l=await call('listPending'); const names=(l&&l.names)||[];
+    for(const name of names){
+      const p=await call('readPending',{name}); if(!p||p.error)continue;
+      if(p.text!=null){ const r=parseText(p.text); if(r.err){ addLog(['எண் செய்தி படிக்க முடியவில்லை: '+r.err]); await new Promise(rs=>{ $('rv').innerHTML=`<div class="card" style="border:2px solid var(--warn)"><h2 style="color:var(--warn)">எண் செய்தி படிக்க முடியவில்லை</h2><p>${esc(r.err)}</p><p class="note">வரிசை: தேதி, C, C1, C2, C3, C4, C5, kVAh, MD (ஒவ்வொன்றும் தனி வரியில்).</p><div class="row"><button class="btn sec" id="tx_x">சரி</button></div></div>`; $('tx_x').onclick=()=>{ $('rv').innerHTML=''; rs(); }; }); } else await showReview(r.cols,true); await call('deletePending',{name}); continue; }
+      let cols=null; if(p.json){ try{ cols=JSON.parse(p.json).columns; }catch(e){} }
+      if(!cols)cols=await processImage(p.b64);
+      if(!cols)cols=await manualEntry(p.b64);
+      if(cols&&cols.length)await showReview(cols,true);
+      await call('deletePending',{name});
+    }
+  }finally{ checking=false; }
+}
+function shrink(file){ return new Promise((res,rej)=>{ const img=new Image(); const u=URL.createObjectURL(file);
+  img.onload=()=>{ const k=Math.min(1,1800/Math.max(img.width,img.height)); const c=document.createElement('canvas'); c.width=Math.round(img.width*k); c.height=Math.round(img.height*k); c.getContext('2d').drawImage(img,0,0,c.width,c.height); URL.revokeObjectURL(u); res(c.toDataURL('image/jpeg',0.85).split(',')[1]); };
+  img.onerror=()=>rej('படம் திறக்க முடியவில்லை'); img.src=u; }); }
+function fillSettings(){ $('ge_key').value=cfg.gKey||''; $('ge_model').value=cfg.gModel||''; $('ge_auto').checked=!!cfg.auto; if(cfg.drive)setDr('Drive கோப்பு இணைக்கப்பட்டுள்ளது'); }
+function readSettings(){ cfg.gKey=$('ge_key').value.trim(); cfg.gModel=$('ge_model').value.trim(); cfg.auto=$('ge_auto').checked; persist(); }
+
+/* ---------- users / roles (Admin x1, Entry <=5, View rest) ---------- */
+const ROLES={admin:'தலைமை (Admin)',entry:'ரீடிங் பதிவு',view:'பார்வை மட்டும்'};
+const roleOf=()=>!NATIVE?'admin':(ME&&ME.role)||'view';
+function deny(m){ alert(m); try{ refreshAll(true); }catch(e){} }
+function allowSave(date,rec){
+  if(!NATIVE)return true; const r=roleOf();
+  if(r==='admin')return true;
+  if(r==='entry'){ if(rec&&!done(norm(eff(date))))return true; deny('இந்த நாளின் ரீடிங் ஏற்கனவே பதிவாகிவிட்டது. திருத்தம் தலைமை (Admin) மட்டுமே செய்யலாம்.'); return false; }
+  deny('உங்களுக்கு பார்வை மட்டும் அனுமதி. ரீடிங் பதிவு செய்ய தலைமையிடம் கேளுங்கள்.'); return false;
+}
+function hashPin(n,p){ const s='pmp|'+n.trim().toLowerCase()+'|'+p; let h1=0xdeadbeef,h2=0x41c6ce57; for(let i=0;i<s.length;i++){ const c=s.charCodeAt(i); h1=Math.imul(h1^c,2654435761); h2=Math.imul(h2^c,1597334677); }
+  h1=Math.imul(h1^(h1>>>16),2246822507)^Math.imul(h2^(h2>>>13),3266489909); h2=Math.imul(h2^(h2>>>16),2246822507)^Math.imul(h1^(h1>>>13),3266489909);
+  return (4294967296*(2097151&h2)+(h1>>>0)).toString(36); }
+function saveUsers(){ tm['u:u']=Date.now(); persist(); scheduleSync(); }
+function applyRole(){
+  const r=roleOf(); $('who').textContent=NATIVE&&ME?('👤 '+ME.name+' · '+ROLES[r]+' · '):'';
+  $('me_role').textContent=ROLES[r]; $('me_line').textContent=ME?ME.name:'';
+  $('usr_card').hidden=r!=='admin'; $('bk_card').hidden=r!=='admin';
+  $('psave').disabled=r!=='admin'; $('bsave').disabled=r!=='admin';
+  if(r==='admin')renderUsers();
+}
+function setMe(u){ ME=u; cfg.me=u?u.id:null; persist(); $('login').style.display='none'; applyRole(); refreshAll(true); }
+function syncMe(){
+  if(!NATIVE)return;
+  if(ME){ const u=users.find(x=>x.id===ME.id); if(!u){ ME=null; cfg.me=null; persist(); applyRole(); showLogin(); } else { ME=u; applyRole(); } }
+  else if($('login').style.display==='block')showLogin();
+}
+function authStart(){
+  $('logout').onclick=()=>{ ME=null; cfg.me=null; persist(); applyRole(); showLogin(); };
+  $('u_save').onclick=saveUserForm;
+  const u=cfg.me&&users.find(x=>x.id===cfg.me); if(u)setMe(u); else showLogin();
+}
+function showLogin(){
+  const L=$('login'), B=$('lg_box'); L.style.display='block';
+  const head='<h1>Energy Monitoring System</h1><p>PMP Textile Spinning Mill</p>';
+  if(!users.length){
+    B.innerHTML=head+'<p><b>முதல் முறை</b></p><button class="btn" id="lg_new">நான் தலைமை (Admin) – புதிதாக அமை</button><button class="btn sec" id="lg_drv">தலைமை ஏற்கனவே அமைத்துவிட்டார் – பகிரப்பட்ட Drive கோப்பை இணை</button><p id="lg_msg"></p>';
+    $('lg_drv').onclick=async()=>{ $('lg_msg').textContent='Drive கோப்பைத் தேர்ந்தெடுங்கள்…'; await pickFile('open'); if(!users.length)$('lg_msg').textContent='இன்னும் பயனர்கள் வரவில்லை. சில வினாடி கழித்து மீண்டும் தொடவும்.'; else showLogin(); };
+    $('lg_new').onclick=()=>{ B.innerHTML=head+'<p><b>தலைமை (Admin) உருவாக்கு</b></p><input id="lg_n" placeholder="உங்கள் பெயர்"><input id="lg_p" inputmode="numeric" placeholder="PIN (4 எண்ணுக்கு மேல்)"><button class="btn" id="lg_ok">உருவாக்கு</button><p id="lg_msg"></p>';
+      $('lg_ok').onclick=()=>{ const n=$('lg_n').value.trim(), p=$('lg_p').value.trim(); if(!n||p.length<4){ $('lg_msg').textContent='பெயர் மற்றும் 4+ எண் PIN தேவை'; return; }
+        users=[{id:'u'+Date.now().toString(36),name:n,role:'admin',pin:hashPin(n,p)}]; saveUsers(); setMe(users[0]); }; };
+    return; }
+  B.innerHTML=head+'<p><b>உள்நுழை</b></p><select id="lg_s">'+users.map(u=>'<option value="'+esc(u.id)+'">'+esc(u.name)+' – '+ROLES[u.role]+'</option>').join('')+'</select><input id="lg_p" inputmode="numeric" type="password" placeholder="PIN"><button class="btn" id="lg_ok">உள்ளே</button><p id="lg_msg"></p>';
+  $('lg_ok').onclick=()=>{ const u=users.find(x=>x.id===$('lg_s').value); if(u&&u.pin===hashPin(u.name,$('lg_p').value.trim()))setMe(u); else $('lg_msg').textContent='PIN தவறு'; };
+}
+function renderUsers(){
+  const L=$('usr_list'); L.innerHTML=users.map(u=>'<div class="urow" data-id="'+esc(u.id)+'"><span><b>'+esc(u.name)+'</b> – '+ROLES[u.role]+'</span>'+(u.role==='admin'?'':'<button class="btn sec" data-del="'+esc(u.id)+'">நீக்கு</button>')+'</div>').join('');
+  L.querySelectorAll('[data-del]').forEach(b=>b.onclick=e=>{ e.stopPropagation(); const u=users.find(x=>x.id===b.dataset.del); if(u&&confirm(u.name+' – நீக்கவா?')){ users=users.filter(x=>x!==u); saveUsers(); renderUsers(); } });
+  L.querySelectorAll('.urow').forEach(r=>r.onclick=()=>{ const u=users.find(x=>x.id===r.dataset.id); if(u&&u.role!=='admin'){ $('u_name').value=u.name; $('u_role').value=u.role; $('u_pin').value=''; } });
+}
+function saveUserForm(){
+  const n=$('u_name').value.trim(), p=$('u_pin').value.trim(), role=$('u_role').value, m=$('u_msg'); m.className='msg err';
+  if(!n){ m.textContent='பெயர் தேவை'; return; }
+  let u=users.find(x=>x.name.toLowerCase()===n.toLowerCase());
+  if(u&&u.role==='admin'){ if(p.length<4){ m.textContent='PIN 4+ எண்'; return; } u.pin=hashPin(u.name,p); saveUsers(); m.className='msg'; m.textContent='தலைமை PIN மாற்றப்பட்டது'; $('u_pin').value=''; return; }
+  if(!u&&users.length>=20){ m.textContent='அதிகபட்சம் 20 பயனர்கள்'; return; }
+  if(role==='entry'&&users.filter(x=>x.role==='entry'&&x!==u).length>=5){ m.textContent='ரீடிங் பதிவு அதிகபட்சம் 5 பேர்'; return; }
+  if(!u){ if(p.length<4){ m.textContent='PIN 4+ எண் தேவை'; return; } u={id:'u'+Date.now().toString(36),name:n,role}; users.push(u); }
+  u.role=role; if(p){ if(p.length<4){ m.textContent='PIN 4+ எண்'; return; } u.pin=hashPin(u.name,p); }
+  saveUsers(); renderUsers(); m.className='msg'; m.textContent='சேமிக்கப்பட்டது ✓'; $('u_name').value=''; $('u_pin').value='';
+}
+async function nativeInit(){
+  const sd=await call('seed'); seed=(sd&&sd.days)?sd:{opening:{c:0,h:0,s:[0,0,0,0,0]},days:{}};
