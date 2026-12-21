@@ -26,7 +26,7 @@
 "2026-12-18":{"c":3483.5,"h":3576.95,"m":0.522,"s":[576.74,577.24,0.0,1307.33,1022.17]}
 },"profile":{"name":"P.M.P. Textiles Spinning Mills Limited","cno":"089094200131","tariff":"HT I","addr":"Thangam Nagar, Pagalpatti Post, Dharmapuri - 636 807","addr2":"22/1, 2nd Street, Thangam Colony, Anna Nagar West, Chennai - 600 040","email":"pmpstores@gmail.com","gstin":"33AAACP4346D1ZV","mobile":"9841014712","sd":1410,"sm":1410,"volt":"11 KV","meter":"Genus","circle":"Dharmapuri (0420)","mult":2000}}
 @@@FILE index.html@@@
-<title>PMP EB Reading</title>
+<title>Energy Monitoring System</title>
 <meta name="claude:search" content="Daily electricity meter reading log for 2026 with a main meter (kWh, kVAh, MD) and five sub-meters C1 to C5. Enter the final readings in white cells; green cells such as difference, consumption, up to date and power factor calculate by themselves. Tamil interface, similar to an EB bill spreadsheet.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Noto+Sans+Tamil:wght@400;500;600&display=swap">
@@ -106,33 +106,24 @@ td.g.over,.calc.over{background:#c62828;color:#fff;font-weight:800;font-size:1.0
 .note{font-size:.8rem;color:var(--muted);margin-top:8px}
 .badge{font-size:.7rem;padding:2px 7px;border-radius:10px;background:var(--head);color:var(--muted);font-weight:400}
 </style>
-<div class="wrap">
-<header>
-  <h1>PMP EB Reading <small id="status">ஏற்றுகிறது…</small></h1>
-  <div id="banner"></div>
-  <div id="alert" role="alert" hidden></div>
-  <nav role="tablist">
-    <button role="tab" data-tab="prof" aria-selected="false">நிறுவன விவரம்</button>
-    <button role="tab" data-tab="entry" aria-selected="true">தினசரி உள்ளீடு</button>
-    <button role="tab" data-tab="month" aria-selected="false">மாத அட்டவணை</button>
-    <button role="tab" data-tab="sum" aria-selected="false">மாதச் சுருக்கம்</button>
-    <button role="tab" data-tab="bill" aria-selected="false">பில் கணக்கு</button>
-    <button role="tab" data-tab="set" id="navset" aria-selected="false" hidden>அமைப்புகள்</button>
-  </nav>
-</header>
-<div class="legend"><span><i class="sw w"></i>வெள்ளை = நீங்கள் உள்ளிடுவது</span><span><i class="sw g"></i>பச்சை = தானாகக் கணக்காவது (ஃபார்முலா)</span></div>
-
-<section id="prof" hidden>
-  <div class="card"><h2>நிறுவனம் <span class="badge">Company</span></h2>
-    <div class="grid w">
-      <label>நிறுவனத்தின் பெயர்<input type="text" id="p_name" placeholder="எ.கா. ABC Industries Pvt Ltd"></label>
-      <label>EB சேவை இணைப்பு எண் (Service No.)<input type="text" id="p_cno"></label>
-      <label>Tariff<input type="text" id="p_tariff" placeholder="எ.கா. HT IA"></label>
-      <label>தொழிற்சாலை முகவரி<input type="text" id="p_addr"></label>
-      <label>நிர்வாக அலுவலக முகவரி<input type="text" id="p_addr2"></label>
-      <label>இமெயில்<input type="text" id="p_email" inputmode="email"></label>
-      <label>Supply Voltage<input type="text" id="p_volt" placeholder="எ.கா. 11 KV"></label>
-      <label>Meter Make<input type="text" id="p_meter"></label>
-      <label>EB Circle<input type="text" id="p_circle"></label>
-      <label>GSTIN<input type="text" id="p_gstin"></label>
-      <label>மொபைல் எண்<input type="text" id="p_mobile" inputmode="tel"></label>
+<style>
+/* light-green redesign: home menu, top bar, banded card headings */
+:root{--bg:#e9f6e5;--surface:#ffffff;--fg:#12301a;--muted:#4f6a57;--line:#c5dec6;--input-line:#9dbda4;--calc:#d2efc5;--calc-fg:#173d12;--calc-head:#b6e2a6;--accent:#278a4c;--accent-fg:#ffffff;--head:#dcf0d8;--hero-a:#b9ecb0;--hero-b:#58c070;--hero-fg:#0c3a1a;--tile:#ffffff}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1812;--surface:#172219;--fg:#e4f2e6;--muted:#9bb5a1;--line:#2a3d2e;--input-line:#4b6652;--calc:#25472b;--calc-fg:#d3f0c8;--calc-head:#2f6038;--accent:#5cc884;--accent-fg:#072411;--head:#1d2c21;--hero-a:#2f6e44;--hero-b:#1f4f31;--hero-fg:#e7f8ea;--tile:#1b2a1f;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1812;--surface:#172219;--fg:#e4f2e6;--muted:#9bb5a1;--line:#2a3d2e;--input-line:#4b6652;--calc:#25472b;--calc-fg:#d3f0c8;--calc-head:#2f6038;--accent:#5cc884;--accent-fg:#072411;--head:#1d2c21;--hero-a:#2f6e44;--hero-b:#1f4f31;--hero-fg:#e7f8ea;--tile:#1b2a1f;color-scheme:dark}
+body{background:var(--bg)}
+nav[role=tablist]{display:none}
+.legend{display:none}
+body[data-tab="entry"] .legend,body[data-tab="month"] .legend{display:flex}
+body[data-tab="home"] #banner{display:none}
+#statusline{margin:4px 0 6px;font-size:.75rem;color:var(--muted);text-align:center}
+#topbar{display:flex;align-items:center;gap:10px;background:linear-gradient(180deg,var(--hero-a),var(--hero-b));border-radius:0 0 18px 18px;padding:10px 12px;margin:0 0 8px}
+#topbar[hidden]{display:none}
+#topbar button{width:42px;height:42px;border-radius:50%;border:0;background:var(--surface);color:var(--accent);display:flex;align-items:center;justify-content:center;cursor:pointer;flex:none;padding:0}
+#topbar svg{width:24px;height:24px;fill:currentColor}
+#tb_title{flex:1;min-width:0;text-align:center;background:var(--surface);color:var(--fg);border-radius:999px;padding:6px 12px;font-weight:700;line-height:1.2}
+#tb_title small{display:block;font-weight:400;font-size:.72rem;color:var(--muted)}
+.card h2{background:linear-gradient(90deg,var(--hero-b),var(--hero-a));color:var(--hero-fg);padding:8px 12px;border-radius:10px;margin:-4px 0 12px}
+.card h2 .badge{background:rgba(255,255,255,.55);color:var(--hero-fg)}
+.card{border-radius:14px;box-shadow:0 1px 0 var(--line)}
+.btn{border-radius:12px;padding:11px 20px}
