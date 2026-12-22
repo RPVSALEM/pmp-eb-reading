@@ -14,6 +14,7 @@ dependencies:
   http: ^1.2.0
   path_provider: ^2.1.0
   url_launcher: ^6.3.0
+  google_sign_in: ^6.2.1
 
 flutter:
   uses-material-design: true
@@ -26,6 +27,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -87,7 +89,15 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     try {
       res = await _handle(m['cmd'] as String, (m['args'] as Map?)?.cast<String, dynamic>() ?? {});
     } catch (e) {
-      res = {'error': e.toString()};
+      var msg = e.toString();
+      if (msg.contains('ApiException: 10')) {
+        msg = 'Google அமைப்பு பிழை (10): Package/SHA-1 பொருந்தவில்லை – Google Cloud-ல் Android Client சரிபார்க்கவும்';
+      } else if (msg.contains('ApiException: 12500') || msg.contains('sign_in_failed')) {
+        msg = 'Google உள்நுழைவு தோல்வி: இந்த மெயில் Test user பட்டியலில் இல்லாமல் இருக்கலாம் ($msg)';
+      } else if (msg.contains('sign_in_canceled')) {
+        msg = 'உள்நுழைவு ரத்து செய்யப்பட்டது';
+      }
+      res = {'error': msg};
     }
     final out = jsonEncode(jsonEncode(res ?? {'ok': 1}));
     await ctl.runJavaScript('window.__resp($id,$out)');
@@ -109,6 +119,19 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
         return {'ok': 1};
       case 'openUrl':
         await launchUrl(Uri.parse(a['url'] as String), mode: LaunchMode.externalApplication);
+        return {'ok': 1};
+      case 'drivePick':
+        return await drivePick((a['mode'] ?? 'open') as String);
+      case 'driveDown':
+        return await driveDown(a['id'] as String?);
+      case 'driveUp':
+        return await driveUp(a['id'] as String?, a['text'] as String);
+      case 'driveShare':
+        return await driveShare(a['id'] as String?, a['email'] as String);
+      case 'driveOff':
+        try {
+          await _gsi.signOut();
+        } catch (_) {}
         return {'ok': 1};
       case 'gemini':
         return {'text': await gemini(a['key'], a['model'], a['prompt'], a['b64'])};
@@ -154,157 +177,117 @@ Future<String> gemini(dynamic key, dynamic model, dynamic prompt, dynamic b64) a
   final parts = j['candidates'][0]['content']['parts'] as List;
   return parts.map((p) => p['text'] ?? '').join();
 }
-@@@FILE AndroidManifest.xml@@@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <uses-permission android:name="android.permission.INTERNET"/>
-    <application
-        android:label="PMP EB Reading"
-        android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher">
-        <activity
-            android:name=".MainActivity"
-            android:exported="true"
-            android:launchMode="singleTask"
-            android:theme="@style/LaunchTheme"
-            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
-            android:hardwareAccelerated="true"
-            android:windowSoftInputMode="adjustResize">
-            <meta-data android:name="io.flutter.embedding.android.NormalTheme" android:resource="@style/NormalTheme"/>
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN"/>
-                <category android:name="android.intent.category.LAUNCHER"/>
-            </intent-filter>
-            <intent-filter>
-                <action android:name="android.intent.action.SEND"/>
-                <category android:name="android.intent.category.DEFAULT"/>
-                <data android:mimeType="image/*"/>
-            </intent-filter>
-            <intent-filter>
-                <action android:name="android.intent.action.SEND"/>
-                <category android:name="android.intent.category.DEFAULT"/>
-                <data android:mimeType="text/plain"/>
-            </intent-filter>
-            <intent-filter>
-                <action android:name="android.intent.action.SEND_MULTIPLE"/>
-                <category android:name="android.intent.category.DEFAULT"/>
-                <data android:mimeType="image/*"/>
-            </intent-filter>
-        </activity>
-        <meta-data android:name="flutterEmbedding" android:value="2"/>
-    </application>
-    <queries>
-        <intent>
-            <action android:name="android.intent.action.VIEW"/>
-            <data android:scheme="https"/>
-        </intent>
-    </queries>
-</manifest>
-@@@FILE MainActivity.kt@@@
-package com.pmp.ebreading
 
-import android.app.Activity
-import android.content.ActivityNotFoundException
-import android.content.Intent
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
-import android.net.Uri
-import android.os.Build
-import android.os.Bundle
-import android.provider.OpenableColumns
-import android.util.Base64
-import io.flutter.embedding.android.FlutterActivity
-import io.flutter.embedding.engine.FlutterEngine
-import io.flutter.plugin.common.MethodChannel
-import java.io.ByteArrayOutputStream
-import java.io.File
+// ---------- Google Drive (Google Sign-in + Drive API) ----------
+final GoogleSignIn _gsi = GoogleSignIn(scopes: ['https://www.googleapis.com/auth/drive']);
+const _drv = 'https://www.googleapis.com/drive/v3';
+const _upl = 'https://www.googleapis.com/upload/drive/v3';
+const _fname = 'eb_data.json';
+String _cut(String s) => s.length > 200 ? s.substring(0, 200) : s;
 
-class MainActivity : FlutterActivity() {
-    private var pickResult: MethodChannel.Result? = null
-    private val prefs get() = getSharedPreferences("eb", MODE_PRIVATE)
+Future<GoogleSignInAccount> _acct(bool interactive) async {
+  GoogleSignInAccount? u = _gsi.currentUser;
+  u ??= await _gsi.signInSilently();
+  if (u == null && interactive) u = await _gsi.signIn();
+  if (u == null) throw 'Google உள்நுழைவு தேவை – Settings-ல் Drive "இணை" பொத்தானை அழுத்தவும்';
+  return u;
+}
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        handleShare(intent)
+Future<http.Response> _req(String method, String url,
+    {Object? body, Map<String, String>? headers, bool interactive = false}) async {
+  for (var i = 0; i < 2; i++) {
+    final u = await _acct(interactive);
+    final tok = (await u.authentication).accessToken;
+    if (tok == null) throw 'Google டோக்கன் கிடைக்கவில்லை';
+    final rq = http.Request(method, Uri.parse(url));
+    rq.headers['Authorization'] = 'Bearer $tok';
+    if (headers != null) rq.headers.addAll(headers);
+    if (body is String) {
+      rq.bodyBytes = utf8.encode(body);
+    } else if (body is List<int>) {
+      rq.bodyBytes = body;
     }
-
-    override fun onNewIntent(intent: Intent) {
-        super.onNewIntent(intent)
-        setIntent(intent)
-        handleShare(intent)
+    final r = await http.Response.fromStream(await rq.send().timeout(const Duration(seconds: 60)));
+    if (r.statusCode == 401 && i == 0) {
+      await u.clearAuthCache();
+      continue;
     }
+    return r;
+  }
+  throw 'Google அங்கீகாரம் தோல்வி';
+}
 
-    /** Photo shared from WhatsApp ("Share" -> PMP EB Reading) is stored as a pending image. */
-    private fun handleShare(i: Intent?) {
-        if (i == null) return
-        val uris = ArrayList<Uri>()
-        try {
-            if (i.action == Intent.ACTION_SEND && (i.type ?: "").startsWith("image/")) {
-                val u: Uri? = if (Build.VERSION.SDK_INT >= 33) i.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
-                else @Suppress("DEPRECATION") i.getParcelableExtra(Intent.EXTRA_STREAM)
-                if (u != null) uris.add(u)
-            } else if (i.action == Intent.ACTION_SEND && (i.type ?: "").startsWith("text/")) {
-                val txt = i.getStringExtra(Intent.EXTRA_TEXT)
-                if (!txt.isNullOrBlank()) {
-                    File(File(filesDir, "pending").apply { mkdirs() }, "${System.currentTimeMillis()}.txt").writeText(txt)
-                    setIntent(Intent())
-                }
-                return
-            } else if (i.action == Intent.ACTION_SEND_MULTIPLE) {
-                val l: ArrayList<Uri>? = if (Build.VERSION.SDK_INT >= 33) i.getParcelableArrayListExtra(Intent.EXTRA_STREAM, Uri::class.java)
-                else @Suppress("DEPRECATION") i.getParcelableArrayListExtra(Intent.EXTRA_STREAM)
-                if (l != null) uris.addAll(l)
-            }
-        } catch (e: Exception) { }
-        if (uris.isEmpty()) return
-        val dir = File(filesDir, "pending").apply { mkdirs() }
-        var n = 0
-        for (u in uris) {
-            try {
-                File(dir, "${System.currentTimeMillis()}_${n++}.jpg").writeBytes(shrink(u) ?: continue)
-            } catch (e: Exception) { }
-        }
-        setIntent(Intent())
+Future<Map<String, dynamic>?> _findFile(bool interactive) async {
+  final q = Uri.encodeQueryComponent("name='$_fname' and trashed=false");
+  final r = await _req('GET',
+      '$_drv/files?q=$q&orderBy=modifiedTime%20desc&pageSize=20&fields=files(id,name,modifiedTime)',
+      interactive: interactive);
+  if (r.statusCode != 200) throw 'Drive ${r.statusCode}: ${_cut(r.body)}';
+  final fl = (jsonDecode(utf8.decode(r.bodyBytes))['files'] as List).cast<Map<String, dynamic>>();
+  for (final f in fl) {
+    final c = await _req('GET', '$_drv/files/${f['id']}?alt=media');
+    if (c.statusCode != 200) continue;
+    final t = utf8.decode(c.bodyBytes);
+    if (t.contains('"app":"pmp-eb"') || t.contains('"tm"')) return f;
+  }
+  return null;
+}
+
+Future<dynamic> drivePick(String mode) async {
+  final u = await _acct(true);
+  var f = await _findFile(true);
+  var created = false;
+  if (f == null) {
+    if (mode != 'create') {
+      throw 'பகிரப்பட்ட $_fname கிடைக்கவில்லை. தலைமை (Admin) உங்கள் மெயிலுக்கு Drive கோப்பைப் பகிர்ந்துள்ளாரா என்று கேளுங்கள் (அதே Google கணக்கில் உள்நுழைந்துள்ளீர்களா என்றும் பாருங்கள்)';
     }
-
-    private fun shrink(uri: Uri): ByteArray? {
-        val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, o) }
-        var s = 1
-        while (maxOf(o.outWidth, o.outHeight) / s > 2400) s *= 2
-        val o2 = BitmapFactory.Options().apply { inSampleSize = s }
-        val bmp = contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, o2) } ?: return null
-        val out = ByteArrayOutputStream()
-        bmp.compress(Bitmap.CompressFormat.JPEG, 85, out)
-        return out.toByteArray()
+    // folder "PMP EB Reading" (reuse if it already exists)
+    String? folderId;
+    final fq = Uri.encodeQueryComponent(
+        "name='PMP EB Reading' and mimeType='application/vnd.google-apps.folder' and trashed=false and 'me' in owners");
+    final fr = await _req('GET', '$_drv/files?q=$fq&pageSize=1&fields=files(id)');
+    if (fr.statusCode == 200) {
+      final l = jsonDecode(utf8.decode(fr.bodyBytes))['files'] as List;
+      if (l.isNotEmpty) folderId = l[0]['id'] as String;
     }
-
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode != 91) return
-        val r = pickResult ?: return
-        pickResult = null
-        val uri = data?.data
-        if (resultCode != Activity.RESULT_OK || uri == null) { r.success(mapOf("ok" to false)); return }
-        try {
-            contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
-        } catch (e: Exception) { }
-        prefs.edit().putString("uri", uri.toString()).apply()
-        var name = ""
-        try {
-            contentResolver.query(uri, null, null, null, null)?.use {
-                if (it.moveToFirst()) name = it.getString(it.getColumnIndexOrThrow(OpenableColumns.DISPLAY_NAME)) ?: ""
-            }
-        } catch (e: Exception) { }
-        r.success(mapOf("ok" to true, "name" to name))
+    if (folderId == null) {
+      final cf = await _req('POST', '$_drv/files?fields=id',
+          body: jsonEncode({'name': 'PMP EB Reading', 'mimeType': 'application/vnd.google-apps.folder'}),
+          headers: {'Content-Type': 'application/json'});
+      if (cf.statusCode != 200) throw 'Folder ${cf.statusCode}: ${_cut(cf.body)}';
+      folderId = jsonDecode(cf.body)['id'] as String;
     }
+    final m = await _req('POST', '$_drv/files?fields=id,name',
+        body: jsonEncode({'name': _fname, 'mimeType': 'application/json', 'parents': [folderId]}),
+        headers: {'Content-Type': 'application/json'});
+    if (m.statusCode != 200) throw 'Create ${m.statusCode}: ${_cut(m.body)}';
+    f = (jsonDecode(m.body) as Map).cast<String, dynamic>();
+    final up = await _req('PATCH', '$_upl/files/${f['id']}?uploadType=media',
+        body: '{"app":"pmp-eb"}', headers: {'Content-Type': 'application/json'});
+    if (up.statusCode != 200) throw 'Init ${up.statusCode}: ${_cut(up.body)}';
+    created = true;
+  }
+  final ff = f!;
+  return {'ok': 1, 'id': ff['id'], 'name': ff['name'], 'email': u.email, 'created': created};
+}
 
-    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
-        super.configureFlutterEngine(flutterEngine)
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "eb/native").setMethodCallHandler { call, result ->
-            try {
-                val pend = File(filesDir, "pending").apply { mkdirs() }
-                when (call.method) {
-                    "drivePick" -> {
-                        val create = (call.arguments as Map<*, *>)["mode"] == "create"
-                        val i = Intent(if (create) Intent.ACTION_CREATE_DOCUMENT else Intent.ACTION_OPEN_DOCUMENT)
-                        i.addCategory(Intent.CATEGORY_OPENABLE)
+Future<dynamic> driveDown(String? id) async {
+  if (id == null || id.isEmpty) throw 'Drive கோப்பு இணைக்கப்படவில்லை';
+  final r = await _req('GET', '$_drv/files/$id?alt=media');
+  if (r.statusCode == 404) throw 'Drive கோப்பு கிடைக்கவில்லை / அனுமதி இல்லை';
+  if (r.statusCode != 200) throw 'Drive ${r.statusCode}: ${_cut(r.body)}';
+  final t = utf8.decode(r.bodyBytes);
+  return {'text': t.trim().isEmpty ? null : t};
+}
+
+Future<dynamic> driveUp(String? id, String text) async {
+  if (id == null || id.isEmpty) throw 'Drive கோப்பு இணைக்கப்படவில்லை';
+  final r = await _req('PATCH', '$_upl/files/$id?uploadType=media',
+      body: text, headers: {'Content-Type': 'application/json'});
+  if (r.statusCode != 200) throw 'Drive எழுத ${r.statusCode}: ${_cut(r.body)}';
+  return {'ok': 1};
+}
+
+Future<dynamic> driveShare(String? id, String email) async {
+  if (id == null || id.isEmpty) throw 'Drive கோப்பு இணைக்கப்படவில்லை';
+  final r = await _req('POST', '$_drv/files/$id/permissions?sendNotificationEmail=false',
