@@ -1,3 +1,132 @@
+  --bg:#101512; --surface:#171e19; --fg:#e6ede8; --muted:#97a89d; --line:#2b372f;
+  --input:#222c25; --input-line:#4a5a4f; --calc:#27432a; --calc-fg:#d3efc4; --calc-head:#315a36;
+  --accent:#58b883; --accent-fg:#08210f; --warn:#f08a5d; --head:#1f2922; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#101512; --surface:#171e19; --fg:#e6ede8; --muted:#97a89d; --line:#2b372f;
+  --input:#222c25; --input-line:#4a5a4f; --calc:#27432a; --calc-fg:#d3efc4; --calc-head:#315a36;
+  --accent:#58b883; --accent-fg:#08210f; --warn:#f08a5d; --head:#1f2922; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:15px;line-height:1.45;
+  padding-block:0 3rem;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+.wrap{max-width:1100px;margin:0 auto}
+header{position:sticky;top:0;z-index:5;background:var(--bg);padding:12px 0 8px;border-bottom:1px solid var(--line)}
+h1{font-size:1.15rem;margin:0 0 8px;font-weight:600;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+h1 small{font-size:.75rem;color:var(--muted);font-weight:400}
+nav{display:flex;gap:6px;flex-wrap:wrap}
+nav button{font:inherit;border:1px solid var(--line);background:var(--surface);color:var(--fg);padding:7px 14px;border-radius:6px;cursor:pointer}
+nav button[aria-selected="true"]{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;margin:12px 0;font-size:.85rem;color:var(--muted)}
+.sw{display:inline-block;width:14px;height:14px;border:1px solid var(--input-line);vertical-align:-2px;margin-right:5px;border-radius:2px}
+.sw.g{background:var(--calc);border-color:var(--calc-head)} .sw.w{background:var(--input)}
+section[hidden]{display:none}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin:12px 0}
+label{display:flex;flex-direction:column;gap:3px;font-size:.8rem;color:var(--muted);min-width:0}
+input[type=date],input[type=number],input[type=text],select{font:inherit;font-family:var(--num);color:var(--fg);background:var(--input);border:1px solid var(--input-line);border-radius:5px;padding:8px 9px;min-width:0;width:100%}
+.btn{font:inherit;border:0;background:var(--accent);color:var(--accent-fg);padding:9px 18px;border-radius:6px;cursor:pointer;font-weight:600}
+.btn.sec{background:transparent;color:var(--fg);border:1px solid var(--input-line);font-weight:400}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:14px;margin:12px 0}
+.card h2{font-size:.95rem;margin:0 0 10px;font-weight:600}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
+.calc{background:var(--calc);color:var(--calc-fg);border-radius:5px;padding:7px 9px;font-family:var(--num);font-variant-numeric:tabular-nums;min-height:38px}
+.calc small{display:block;font-size:.7rem;opacity:.8;font-family:var(--font)}
+.calc b{font-weight:600}
+.msg{font-size:.85rem;color:var(--muted);min-height:1.3em}
+.msg.err{color:var(--warn)}
+.tw{overflow:auto;border:1px solid var(--line);border-radius:8px;background:var(--surface);max-height:75vh}
+table{border-collapse:separate;border-spacing:0;font-family:var(--num);font-size:.82rem;font-variant-numeric:tabular-nums}
+th,td{border-right:1px solid var(--line);border-bottom:1px solid var(--line);padding:0;white-space:nowrap;text-align:right}
+th{position:sticky;top:0;background:var(--head);z-index:2;padding:6px 8px;font-weight:600;font-family:var(--font)}
+th.g,td.g{background:var(--calc);color:var(--calc-fg)} th.g{background:var(--calc-head)}
+td.g{padding:6px 8px;min-width:76px}
+td.in{background:var(--input)} td.in input{width:100px;border:0;background:transparent;color:var(--fg);font:inherit;padding:6px 8px;text-align:right}
+td.in input:focus{background:var(--surface);outline:2px solid var(--accent);outline-offset:-2px}
+td.d,th.d{position:sticky;left:0;z-index:3;text-align:left;padding:6px 8px;background:var(--head);font-weight:600}
+th.d{z-index:4}
+tr.empty td.d{color:var(--muted);font-weight:400}
+th.grp{text-align:center;top:0}
+th.sub{top:30px}
+.tot td{font-weight:600}
+td.neg{color:var(--warn);font-weight:700}
+.grid.w{grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
+#alert{background:#c62828;color:#fff;font-weight:700;font-size:1.25rem;line-height:1.3;padding:10px 14px;border-radius:6px;margin:0 0 8px}
+#mdbig{background:#c62828;color:#fff;font-weight:800;font-size:2.1rem;line-height:1.2;padding:18px 16px;border-radius:8px;margin:12px 0;border:4px solid #7f0000}
+#mdbig small{display:block;font-size:1.1rem;font-weight:600;margin-top:6px}
+td.g.over,.calc.over{background:#c62828;color:#fff;font-weight:800;font-size:1.05rem}
+#bbig{background:var(--head);border:2px solid var(--accent);border-radius:8px;padding:14px 16px;margin:12px 0;font-size:1.05rem}
+#bbig b{display:block;font-family:var(--num);font-size:2.2rem;font-variant-numeric:tabular-nums;color:var(--accent)}
+.sum tr.hd td{background:var(--head);font-weight:600;text-align:left}
+.sum td.num{font-variant-numeric:tabular-nums}
+.sum tr.big td{font-weight:700;font-size:1.05rem}
+#banner{font-size:.85rem;color:var(--muted);margin:0 0 8px}#banner b{color:var(--fg)}
+.sum td,.sum th{padding:6px 10px}
+.sum td.l{text-align:left;font-family:var(--font)}
+.note{font-size:.8rem;color:var(--muted);margin-top:8px}
+.badge{font-size:.7rem;padding:2px 7px;border-radius:10px;background:var(--head);color:var(--muted);font-weight:400}
+
+.ystep{display:flex;align-items:center;justify-content:center;gap:14px;margin:4px 0 12px}
+.ystep button{width:44px;height:44px;border-radius:50%;border:0;background:#fff;color:#1b7a43;font-size:18px;box-shadow:0 1px 4px #0002}
+.ystep div{font-size:1.5rem;font-weight:800;color:#14532d;min-width:90px;text-align:center}
+.smt{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
+.smt button{border:0;border-radius:16px;padding:10px 4px 9px;background:#fff;color:#14532d;box-shadow:0 1px 4px #0002;display:flex;flex-direction:column;align-items:center;gap:2px;font-family:inherit}
+.smt button .i{font-size:20px;line-height:1}
+.smt button b{font-size:.95rem}
+.smt button small{font-size:.72rem;color:#4b7a5c}
+.smt button.off{opacity:.45}
+.smt button.on{background:linear-gradient(#5fc57b,#2e9e57);color:#fff}
+.smt button.on small{color:#e6ffe9}
+.smt button.tot{grid-column:1/-1;flex-direction:row;justify-content:center;gap:10px;padding:13px;background:#14532d;color:#fff}
+.smt button.tot small{color:#c9f0d5}
+.smt button.tot.on{background:linear-gradient(#1f8f4d,#14532d);outline:3px solid #8be0a7}
+.sdt{font-size:1.05rem;font-weight:800;margin:16px 0 8px;color:#14532d}
+.sgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.sgrid div{background:#fff;border-radius:14px;padding:9px 11px;box-shadow:0 1px 3px #0001}
+.sgrid span{display:block;font-size:.72rem;color:#4b7a5c}
+.sgrid b{font-size:1.1rem;color:#14532d}
+.sgrid .w{grid-column:1/-1}
+.sgrid b.over{color:#c0392b}
+
+.ychips{display:flex;gap:8px;overflow-x:auto;padding:2px 0 10px}
+.ychips button{flex:0 0 auto;border:0;border-radius:20px;padding:8px 18px;background:#fff;color:#14532d;font-weight:700;font-size:.95rem;box-shadow:0 1px 3px #0002;font-family:inherit}
+.ychips button.on{background:#14532d;color:#fff}
+body #smt{grid-template-columns:repeat(6,1fr);gap:6px}
+body .smt button{padding:9px 0;border-radius:12px;font-size:.8rem}
+body .smt button .i,body .smt button small{display:none}
+body .smt button b{font-size:.8rem}
+body .smt button.tot{grid-column:1/-1;padding:11px;border-radius:14px}
+body .smt button.tot b{font-size:.95rem}
+body .smt button.tot small{display:inline}
+.sl{background:#fff;border-radius:16px;box-shadow:0 1px 4px #0002;overflow:hidden;margin-top:10px}
+.sl h4{margin:0;padding:7px 14px;background:#d9f0e0;color:#14532d;font-size:.8rem}
+.sl p{margin:0;display:flex;justify-content:space-between;padding:9px 14px;border-top:1px solid #e3efe6;font-size:.95rem}
+.sl p span{color:#4b7a5c}.sl p b{color:#14532d}.sl p b.over{color:#c0392b}
+#ge_card,#wa_card{display:none !important}
+</style>
+<style>
+/* light-green redesign: home menu, top bar, banded card headings */
+:root{--bg:#e9f6e5;--surface:#ffffff;--fg:#12301a;--muted:#4f6a57;--line:#c5dec6;--input-line:#9dbda4;--calc:#d2efc5;--calc-fg:#173d12;--calc-head:#b6e2a6;--accent:#278a4c;--accent-fg:#ffffff;--head:#dcf0d8;--hero-a:#b9ecb0;--hero-b:#58c070;--hero-fg:#0c3a1a;--tile:#ffffff}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1812;--surface:#172219;--fg:#e4f2e6;--muted:#9bb5a1;--line:#2a3d2e;--input-line:#4b6652;--calc:#25472b;--calc-fg:#d3f0c8;--calc-head:#2f6038;--accent:#5cc884;--accent-fg:#072411;--head:#1d2c21;--hero-a:#2f6e44;--hero-b:#1f4f31;--hero-fg:#e7f8ea;--tile:#1b2a1f;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1812;--surface:#172219;--fg:#e4f2e6;--muted:#9bb5a1;--line:#2a3d2e;--input-line:#4b6652;--calc:#25472b;--calc-fg:#d3f0c8;--calc-head:#2f6038;--accent:#5cc884;--accent-fg:#072411;--head:#1d2c21;--hero-a:#2f6e44;--hero-b:#1f4f31;--hero-fg:#e7f8ea;--tile:#1b2a1f;color-scheme:dark}
+body{background:var(--bg)}
+nav[role=tablist]{display:none}
+.legend{display:none}
+body[data-tab="entry"] .legend,body[data-tab="month"] .legend{display:flex}
+body[data-tab="home"] #banner{display:none}
+body[data-tab="home"] header{position:static;padding:4px 0 2px}
+body:not([data-tab="home"]) #statusline{display:none}
+body[data-tab="entry"] #banner,body[data-tab="entry"] .legend,body[data-tab="prof"] #banner{display:none}
+#statusline{margin:4px 0 6px;font-size:.75rem;color:var(--muted);text-align:center}
+#topbar{display:flex;align-items:center;gap:10px;background:linear-gradient(180deg,var(--hero-a),var(--hero-b));border-radius:0 0 18px 18px;padding:10px 12px;margin:0 0 8px}
+#topbar[hidden]{display:none}
+#topbar button{width:42px;height:42px;border-radius:50%;border:0;background:var(--surface);color:var(--accent);display:flex;align-items:center;justify-content:center;cursor:pointer;flex:none;padding:0}
+#topbar svg{width:24px;height:24px;fill:currentColor}
+#tb_title{flex:1;min-width:0;text-align:center;background:var(--surface);color:var(--fg);border-radius:999px;padding:6px 12px;font-weight:700;line-height:1.2}
+#tb_title small{display:block;font-weight:400;font-size:.72rem;color:var(--muted)}
+.card h2{background:linear-gradient(90deg,var(--hero-b),var(--hero-a));color:var(--hero-fg);padding:8px 12px;border-radius:10px;margin:-4px 0 12px}
+.card h2 .badge{background:rgba(255,255,255,.55);color:var(--hero-fg)}
+.card{border-radius:14px;box-shadow:0 1px 0 var(--line)}
+.btn{border-radius:12px;padding:11px 20px}
 nav button[aria-selected="true"]{background:var(--accent)}
 #home .hero{background:linear-gradient(160deg,var(--hero-a),var(--hero-b));border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:10px;align-items:center;text-align:center;color:var(--hero-fg)}
 .hero .ttl{display:flex;gap:10px;align-items:center;justify-content:center}
@@ -8,103 +137,3 @@ nav button[aria-selected="true"]{background:var(--accent)}
 #home .today{background:linear-gradient(160deg,var(--hero-b),var(--hero-a));color:var(--hero-fg);border-radius:16px;padding:12px 14px;margin:12px 0;display:flex;gap:12px;align-items:center}
 .today .big{font-size:1.9rem;font-weight:800;font-family:var(--num);font-variant-numeric:tabular-nums;line-height:1.1}
 .today .sm{font-size:.9rem;font-weight:600}
-.today svg{width:44px;height:44px;fill:var(--hero-fg);flex:none}
-#home h2.mm{text-align:center;margin:4px 0 10px;font-size:1.05rem;background:linear-gradient(90deg,var(--hero-b),var(--hero-a));color:var(--hero-fg);padding:8px;border-radius:12px}
-.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-.tile{font:inherit;background:var(--tile);color:var(--fg);border:1px solid var(--line);border-radius:16px;padding:14px 10px;display:flex;flex-direction:column;align-items:center;gap:8px;cursor:pointer;font-weight:700;text-align:center;box-shadow:0 2px 0 var(--line)}
-.tile[hidden]{display:none}
-.tile small{display:block;font-weight:400;font-size:.72rem;color:var(--muted)}
-.tile svg{width:36px;height:36px;fill:var(--accent)}
-.tile .ic{width:36px;height:36px;border-radius:50%;border:3px solid var(--accent);color:var(--accent);display:flex;align-items:center;justify-content:center;font-size:1.3rem;font-weight:800}
-.tile:active{transform:translateY(1px)}
-.tagline{text-align:center;font-style:italic;color:var(--muted);margin:14px 0 0}
-#login{position:fixed;inset:0;z-index:99;background:linear-gradient(180deg,#b9ecb0,#58c070);display:none;overflow:auto;padding:24px 16px}
-#login .box{max-width:420px;margin:30px auto;background:#fff;color:#123;border-radius:18px;padding:20px;box-shadow:0 6px 24px #0003}
-#login h1{font-size:1.2rem;margin:0 0 4px;color:#1d6b3a} #login p{margin:6px 0}
-#login input,#login select{width:100%;font:inherit;padding:10px;margin:6px 0;border:1px solid #9bc;border-radius:8px;box-sizing:border-box;background:#fff;color:#123}
-#login .btn{width:100%;margin-top:8px} #lg_msg{color:#b00020;font-weight:600}
-.urow{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--input-line)}
-</style>
-<div class="wrap">
-<header>
-  <div id="topbar" hidden><button id="tb_back" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M20 11H7.8l5.6-5.6L12 4l-8 8 8 8 1.4-1.4L7.8 13H20z"/></svg></button><div id="tb_title"></div><button id="tb_home" aria-label="Home"><svg viewBox="0 0 24 24"><path d="M12 3 2 12h3v8h5v-6h4v6h5v-8h3z"/></svg></button></div>
-  <div id="statusline"><small id="who"></small> <small id="status">ஏற்றுகிறது…</small></div>
-  <div id="banner"></div>
-  <div id="alert" role="alert" hidden></div>
-  <nav role="tablist">
-    <button role="tab" data-tab="prof" aria-selected="false">நிறுவன விவரம்</button>
-    <button role="tab" data-tab="entry" aria-selected="true">தினசரி உள்ளீடு</button>
-    <button role="tab" data-tab="month" aria-selected="false">மாத அட்டவணை</button>
-    <button role="tab" data-tab="sum" aria-selected="false">மாதச் சுருக்கம்</button>
-    <button role="tab" data-tab="bill" aria-selected="false">பில் கணக்கு</button>
-    <button role="tab" data-tab="set" id="navset" aria-selected="false" hidden>அமைப்புகள்</button>
-  </nav>
-</header>
-<div class="legend"><span><i class="sw w"></i>வெள்ளை = நீங்கள் உள்ளிடுவது</span><span><i class="sw g"></i>பச்சை = தானாகக் கணக்காவது (ஃபார்முலா)</span></div>
-
-<section id="home">
-  <div class="hero">
-    <div class="ttl"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h6l-1 8 9-12h-6z"/></svg><div><div class="t1">PMP Textile</div><div class="t2">Spinning Mill</div></div></div>
-    <span class="pill">Energy Monitoring System</span>
-    <svg class="meter" viewBox="0 0 160 110" aria-hidden="true"><rect x="8" y="6" width="144" height="98" rx="14" fill="#cfd8dc" stroke="#78909c" stroke-width="3"/><rect x="22" y="20" width="116" height="34" rx="6" fill="#263a2e"/><text id="hm_meter" x="80" y="45" text-anchor="middle" font-family="monospace" font-size="22" fill="#9dff9d">0000.00</text><text x="80" y="72" text-anchor="middle" font-size="11" fill="#37474f" font-family="sans-serif">kWh</text><circle cx="40" cy="88" r="6" fill="#78909c"/><circle cx="60" cy="88" r="6" fill="#78909c"/><rect x="100" y="82" width="40" height="12" rx="3" fill="#90a4ae"/></svg>
-  </div>
-  <div class="today"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h6l-1 8 9-12h-6z"/></svg><div><div class="sm" id="hm_label">இன்றைய ரீடிங்</div><div class="big"><span id="hm_kwh">–</span> kWh</div><div class="sm">PF : <span id="hm_pf">–</span> &nbsp;|&nbsp; MD : <span id="hm_md">–</span> kVA</div></div></div>
-  <h2 class="mm">Main Menu</h2>
-  <div class="tiles">
-    <button class="tile" data-go="prof"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21V7l7-4v6l6-3v15h2v2H3zm4-4h2v-2H7zm0-4h2v-2H7zm6 4h2v-2h-2zm0-4h2v-2h-2z"/></svg><span>Company Details<small>நிறுவன விவரம்</small></span></button>
-    <button class="tile" data-go="entry"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 4h-1V2h-2v2H8V2H6v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zm0 16H5V9h14zm-6-9h-2v2H9v2h2v2h2v-2h2v-2h-2z"/></svg><span>Daily Entry<small>தினசரி உள்ளீடு</small></span></button>
-    <button class="tile" data-go="month"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h18v18H3zm2 2v4h4V5zm6 0v4h8V5zM5 11v4h4v-4zm6 0v4h8v-4zM5 17v2h4v-2zm6 0v2h8v-2z"/></svg><span>Monthly Table<small>மாத அட்டவணை</small></span></button>
-    <button class="tile" data-go="sum"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16v2H4zm1-6h3v5H5zm5-5h3v10h-3zm5-4h3v14h-3z"/></svg><span>Monthly Summary<small>மாதச் சுருக்கம்</small></span></button>
-    <button class="tile" data-go="bill"><span class="ic">₹</span><span>Bill Calculation<small>பில் கணக்கு</small></span></button>
-    <button class="tile" data-go="set" id="tile_set" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.4 13a7.7 7.7 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.6 7.6 0 0 0-1.7-1L15 3h-4l-.4 2.9a7.6 7.6 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.7 7.7 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.6 7.6 0 0 0 1.7 1L11 21h4l.4-2.9a7.6 7.6 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/></svg><span>Settings &amp; Backup<small>அமைப்புகள்</small></span></button>
-  </div>
-  <p class="tagline">Monitor… Analyze… Save Energy…</p>
-</section>
-
-<section id="prof" hidden>
-  <div class="card"><h2>நிறுவனம் <span class="badge">Company</span></h2>
-    <div class="grid w">
-      <label>நிறுவனத்தின் பெயர்<input type="text" id="p_name" placeholder="எ.கா. ABC Industries Pvt Ltd"></label>
-      <label>EB சேவை இணைப்பு எண் (Service No.)<input type="text" id="p_cno"></label>
-      <label>Tariff<input type="text" id="p_tariff" placeholder="எ.கா. HT IA"></label>
-      <label>தொழிற்சாலை முகவரி<input type="text" id="p_addr"></label>
-      <label>நிர்வாக அலுவலக முகவரி<input type="text" id="p_addr2"></label>
-      <label>இமெயில்<input type="text" id="p_email" inputmode="email"></label>
-      <label>Supply Voltage<input type="text" id="p_volt" placeholder="எ.கா. 11 KV"></label>
-      <label>Meter Make<input type="text" id="p_meter"></label>
-      <label>EB Circle<input type="text" id="p_circle"></label>
-      <label>GSTIN<input type="text" id="p_gstin"></label>
-      <label>மொபைல் எண்<input type="text" id="p_mobile" inputmode="tel"></label>
-    </div></div>
-  <div class="card"><h2>அனுமதிக்கப்பட்ட அளவு <span class="badge">Sanction</span></h2>
-    <div class="grid w">
-      <label>Sanctioned Demand (kVA)<input type="number" step="any" inputmode="decimal" id="p_sd"></label>
-      <label>Sanctioned MD (kVA)<input type="number" step="any" inputmode="decimal" id="p_sm"></label>
-      <label>Multiplier (CT×PT) – தற்போது 2000<input type="number" step="any" inputmode="decimal" id="p_mult"></label>
-    </div>
-    <p class="note">MD × Multiplier மதிப்பு Sanctioned MD-ஐ மீறினால் மாத அட்டவணை, சுருக்கம், உள்ளீடு திரைகளில் சிவப்பில் காட்டும்.</p></div>
-  <div class="card"><h2>ஆண்டு தொடக்க ரீடிங் <span class="badge">1 ஜனவரி Initial</span></h2>
-    <div class="grid">
-      <label>kWh<input type="number" step="any" inputmode="decimal" id="p_o_c"></label>
-      <label>kVAh<input type="number" step="any" inputmode="decimal" id="p_o_h"></label>
-      <label>C1<input type="number" step="any" inputmode="decimal" id="p_o_s0"></label>
-      <label>C2<input type="number" step="any" inputmode="decimal" id="p_o_s1"></label>
-      <label>C3<input type="number" step="any" inputmode="decimal" id="p_o_s2"></label>
-      <label>C4<input type="number" step="any" inputmode="decimal" id="p_o_s3"></label>
-      <label>C5<input type="number" step="any" inputmode="decimal" id="p_o_s4"></label>
-    </div>
-    <p class="note">இது ஜனவரி 1-இன் Initial ரீடிங் (எக்ஸலில் B3, G3, O3–S3). ஆண்டின் முதல் நாள் கணக்கு இதிலிருந்து தொடங்கும்.</p></div>
-  <div class="card"><h2>கட்டண விகிதங்கள் <span class="badge">பில்லிலிருந்து</span></h2>
-    <div class="grid w">
-      <label>Industrial ₹/unit<input type="number" step="any" id="q_ind"></label>
-      <label>Peak கூடுதல் ₹/unit<input type="number" step="any" id="q_peak"></label>
-      <label>Night rebate ₹/unit<input type="number" step="any" id="q_night"></label>
-      <label>Demand ₹/kVA<input type="number" step="any" id="q_dem"></label>
-      <label>Demand குறைந்தபட்சம் (% of sanction)<input type="number" step="any" id="q_min"></label>
-      <label>Electricity Tax %<input type="number" step="any" id="q_tax"></label>
-      <label>Meter Rent ₹<input type="number" step="any" id="q_rent"></label>
-      <label>Self Generation Tax ₹/solar unit<input type="number" step="any" id="q_sgt"></label>
-      <label>Sanction மீறல் Levy ₹/kVA (தெரிந்தால்)<input type="number" step="any" id="q_levy"></label>
-      <label>Peak Slot எண்கள்<input type="text" id="q_ps" placeholder="1,2"></label>
-      <label>Night Slot எண்<input type="text" id="q_ns" placeholder="5"></label>
-    </div>
