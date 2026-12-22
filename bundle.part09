@@ -1,143 +1,137 @@
-let curDate=null;
-function readForm(){
-  const v=id=>{const x=$(id).value;return x===''?null:parseFloat(x);};
-  const o={c:v('f_c'),h:v('f_h'),m:v('f_m'),s:[0,1,2,3,4].map(i=>v('f_s'+i))};
-  const xf={c:v('xf_c'),h:v('xf_h'),m:v('xf_m'),s:[0,1,2,3,4].map(i=>v('xf_s'+i))};
-  const xi={c:v('xi_c'),h:v('xi_h'),s:[0,1,2,3,4].map(i=>v('xi_s'+i))};
-  const anyF=xf.c!=null||xf.h!=null||xf.m!=null||xf.s.some(q=>q!=null), anyI=xi.c!=null||xi.h!=null||xi.s.some(q=>q!=null);
-  if(anyF||anyI) o.x={i:anyI?xi:null,f:xf};
-  return o;
-}
-function fillForm(){
-  const r=norm(eff(curDate))||norm({});
-  $('f_c').value=r.c??'';$('f_h').value=r.h??'';$('f_m').value=r.m??'';
-  r.s.forEach((x,i)=>$('f_s'+i).value=x??'');
-  const x=r.x||{i:null,f:null}, xi=x.i||{s:[]}, xf=x.f||{s:[]};
-  $('xi_c').value=xi.c??'';$('xi_h').value=xi.h??'';$('xf_c').value=xf.c??'';$('xf_h').value=xf.h??'';$('xf_m').value=xf.m??'';
-  for(let i=0;i<5;i++){$('xi_s'+i).value=xi.s[i]??'';$('xf_s'+i).value=xf.s[i]??'';}
-  $('xd').open=!!r.x;
-  $('emsg').textContent='';$('emsg').className='msg';
-  previewEntry();
-}
-function previewEntry(){
-  const form=readForm(); const over={[curDate]:form};
-  const cm=compute(over); const c=cm.get(curDate); const p=prevOf(curDate);
-  const box=$('prev');
-  const cell=(k,v)=>`<div class="calc"><small>${k}</small><b>${v}</b></div>`;
-  const pp=c?c.prev:p;
-  let h=cell('Initial kWh (B)',fmt(pp.c))+cell('Initial kVAh (G)',fmt(pp.h))+pp.s.map((v,i)=>cell(`Initial C${i+1}`,fmt(v))).join('');
-  if(c){
-    h+=cell('Diff kWh (D)',fmt(c.D))+cell('Consumption (E)',fmt(c.E))+cell('Up to date (F)',fmt(c.F))
-     +cell('Diff kVAh (I)',fmt(c.I))+cell('Consumption (J)',fmt(c.J))+cell('Up to date (K)',fmt(c.K))
-     +cell('PF (L)',c.L==null?'–':fmt(c.L,3))+cell('MD × Mult (N)',fmt(c.N))+mdCell(c.N)
-     +c.Y.map((v,i)=>cell(`Diff C${i+1}`,fmt(v))).join('')+c.AD.map((v,i)=>cell(`Consumption C${i+1}`,fmt(v))).join('')
-     +c.AI.map((v,i)=>cell(`Up to date C${i+1}`,fmt(v))).join('')
-     +cell('Total (AN)',fmt(c.AN))+cell('Main − Total (AO)',fmt(c.AO));
-  } else h+=`<div class="msg" style="grid-column:1/-1">எல்லா வெள்ளைக் கட்டங்களையும் நிரப்பினால் மீதி பச்சை மதிப்புகள் இங்கே தானாக வரும்.</div>`;
-  box.innerHTML=h; updateAlerts(form);
-}
-function updateAlerts(form){
-  const san=sanMD(), big=$('mdbig'), al=$('alert');
-  const live=san&&form&&form.m!=null?form.m*MULT:null;
-  if(live!=null&&live>san){ big.hidden=false; big.innerHTML=`Sanction MD மீறப்பட்டது!<small>இன்றைய MD ${fmt(live)} kVA &gt; Sanction ${fmt(san)} kVA (+${fmt(live-san)} kVA)</small>`; } else big.hidden=true;
-  const over=san?[...calc.entries()].filter(([k,c])=>c.N>san):[];
-  if(live!=null&&live>san){ al.hidden=false; al.style.fontSize='1.7rem'; al.textContent=`Sanction MD மீறப்பட்டது! இன்றைய MD ${fmt(live)} kVA > ${fmt(san)} kVA (+${fmt(live-san)})`; }
-  else if(over.length){ al.style.fontSize=''; const mx=over.reduce((a,b)=>b[1].N>a[1].N?b:a); al.hidden=false;
-    al.textContent=`எச்சரிக்கை: ${over.length} நாள் Sanction MD ${fmt(san)} kVA-ஐ மீறியது. அதிகபட்சம் ${fmt(mx[1].N)} kVA (${mx[0].slice(8,10)}-${mx[0].slice(5,7)}).`; }
-  else al.hidden=true;
-}
-function setDate(d){curDate=d;$('edate').value=d;fillForm();}
-$('edate').onchange=e=>{ if(e.target.value&&e.target.value.startsWith('2026'))setDate(e.target.value); };
-$('prevd').onclick=()=>{const i=DATES.indexOf(curDate); if(i>0)setDate(DATES[i-1]);};
-$('nextd').onclick=()=>{const i=DATES.indexOf(curDate); if(i<DATES.length-1)setDate(DATES[i+1]);};
-$('xg').innerHTML=[...XI,...XF].map(k=>`<label>${XLAB[k]}<input type="number" step="any" inputmode="decimal" id="${k}"></label>`).join('');
-[...FIELDS.map(f=>'f_'+f),...XI,...XF].forEach(id=>$(id).addEventListener('input',previewEntry));
-$('save').onclick=async()=>{
-  const r=readForm(); const m=$('emsg');
-  if(r.c==null||r.h==null||r.m==null||r.s.some(v=>v==null)){m.textContent='எல்லாக் கட்டங்களையும் நிரப்புங்கள்.';m.className='msg err';return;}
-  if(r.x&&!(r.x.f.c!=null&&r.x.f.h!=null&&r.x.f.m!=null&&r.x.f.s.every(q=>q!=null))){m.textContent='கூடுதல் வரிசையில் எல்லா Final கட்டங்களையும் நிரப்புங்கள் (அல்லது அனைத்தையும் காலியாக விடுங்கள்).';m.className='msg err';return;}
-  const p=prevOf(curDate);
-  const warn=[];
-  if(!r.x&&r.c<p.c)warn.push('kWh முந்தைய ரீடிங்கை விடக் குறைவு');
-  if(!r.x&&r.h<p.h)warn.push('kVAh முந்தைய ரீடிங்கை விடக் குறைவு');
-  if(!r.x)r.s.forEach((v,i)=>{if(v<p.s[i])warn.push(`C${i+1} முந்தைய ரீடிங்கை விடக் குறைவு`);});
-  await saveRec(curDate,r);
-  m.textContent='சேமிக்கப்பட்டது'+(warn.length?' – கவனம்: '+warn.join(', ')+' (கணக்கில் 0 ஆக எடுக்கப்படும்)':'');
-  m.className='msg'+(warn.length?' err':'');
-};
-$('del').onclick=async()=>{ await saveRec(curDate,null); fillForm(); $('emsg').textContent='அழிக்கப்பட்டது'; };
+    <p class="note" style="margin:0 0 8px" id="dr_note">எல்லாத் தரவும் Google Drive-ல் <b>PMP EB Reading</b> என்ற ஃபோல்டரில் <b>eb_data.json</b> கோப்பாகச் சேமிக்கப்படும். எல்லா போன்களும் இந்த ஒரே கோப்பை Google கணக்கு மூலம் நேரடியாகப் பகிரும்.</p>
+    <div class="row"><button class="btn" id="dr_new">Google உள்நுழை – புதிய கோப்பு (தலைமை)</button><button class="btn" id="dr_old">Google உள்நுழை – பகிரப்பட்ட கோப்பை இணை</button><button class="btn sec" id="dr_sync">இப்போது ஒத்திசை</button><button class="btn sec" id="dr_off">துண்டி</button></div>
+    <p class="msg" id="dr_msg"></p>
+  </div>
+  <div class="card" id="ge_card"><h2>படம் தானாக படிக்க (Gemini) <span class="badge">விருப்பம் – காலியாக விடலாம்</span></h2>
+    <div class="grid w">
+      <label>Gemini API Key<input type="text" id="ge_key" autocomplete="off"></label>
+      <label>Model<input type="text" id="ge_model" placeholder="gemini-2.5-flash"></label>
+    </div>
+    <p class="note"><label style="flex-direction:row;gap:8px;align-items:center"><input type="checkbox" id="ge_auto"> எல்லாம் சரியாக இருந்தால் தானாகவே சேர் (இல்லையெனில் சரிபார்த்து "சேர்" அழுத்தவும்)</label></p>
+  </div>
+  <div class="card" id="wa_card" hidden><h2>WhatsApp படம் <span class="badge">Share முறை</span></h2>
+    <p class="note" style="margin:0 0 8px">WhatsApp "EB Reading" குழுவில் படத்தை தொட்டு Share (பகிர்) → <b>PMP EB Reading</b> ஆப்பைத் தேர்ந்தெடுக்கவும். ஆப் திறந்து படத்தைக் காட்டும்.</p>
+    <div class="row"><button class="btn" id="wa_check">புதிய படங்களை சோதி</button><button class="btn sec" id="wa_rep">கடைசி ரிப்போர்ட்</button></div>
+    <div class="row"><label>அல்லது கேலரியிலிருந்து படத்தை தேர்வு செய்<input type="file" accept="image/*" id="wa_file"></label></div>
+    <p class="msg" id="wa_state"></p><div id="wa_log" class="note"></div>
+  </div>
+  <div class="card" id="bk_card"><h2>காப்பு / மீட்பு (JSON)</h2>
+    <div class="row"><button class="btn sec" id="ex_btn">ஏற்றுமதி</button><button class="btn sec" id="im_btn">இறக்குமதி</button></div>
+    <textarea id="ex_txt" rows="4" style="width:100%;font-size:.75rem"></textarea>
+  </div>
+</section>
+<div id="rv" class="wrap"></div>
+<div id="login"><div class="box" id="lg_box"></div></div>
+</div>
 
-/* ---------- month table ---------- */
-const MH=[['d','தேதி'],['B','Initial','g'],['C','Final','w','c'],['D','Diff','g'],['E','Consumption','g'],['F','Up to date','g'],
- ['G','Initial','g'],['H','Final','w','h'],['I','Diff','g'],['J','Consumption','g'],['K','Up to date','g'],['L','PF','g'],['M','MD','w','m'],['N','MD×Mult','g']];
-function buildMonth(){
-  const mo=+$('msel').value, dates=DATES.filter(d=>+d.slice(5,7)-1===mo);
-  let h='<thead><tr><th class="d grp" rowspan="2">தேதி</th><th class="grp" colspan="5">kWh</th><th class="grp" colspan="9">kVAh</th>'
-   +['Initial','Final','Diff','Consumption','Up to date'].map((t,i)=>`<th class="grp ${t==='Final'?'':'g'}" colspan="5">${t} (C1–C5)</th>`).join('')+'<th class="grp g" colspan="2">Total</th></tr><tr>';
-  const sub=(t,g)=>`<th class="sub ${g?'g':''}">${t}</th>`;
-  h+=['Initial','Final','Diff','Consumption','Up to date'].map((t,i)=>sub(t,t!=='Final')).join('');
-  h+=['Initial','Final','Diff','Consumption','Up to date','PF','MD','MD×Mult'].map(t=>sub(t,!['Final','MD'].includes(t))).join('')+'<th class="sub"></th>'.slice(0,0);
-  // fix header counts: kVAh block has 8 columns
-  h=h.replace('colspan="9">kVAh','colspan="8">kVAh');
-  for(let g=0;g<5;g++)for(let i=1;i<=5;i++)h+=sub('C'+i,g!==1);
-  h+=sub('Total (AN)',1)+sub('Main − Total (AO)',1)+'</tr></thead><tbody>';
-  for(const d of dates){
-    const rx=norm(eff(d)); const hasX=rx&&rx.x&&done(rx.x.f);
-    if(hasX) h+=rowHTML(d,true);
-    h+=rowHTML(d,false);
+<script>
+let MULT=2000, profile={}, dbH=null, navigated=false, bills={};
+const MN=['ஜனவரி','பிப்ரவரி','மார்ச்','ஏப்ரல்','மே','ஜூன்','ஜூலை','ஆகஸ்ட்','செப்டம்பர்','அக்டோபர்','நவம்பர்','டிசம்பர்'];
+const $=id=>document.getElementById(id);
+const FIELDS=['c','h','m','s0','s1','s2','s3','s4'];
+const XI=['xi_c','xi_h','xi_s0','xi_s1','xi_s2','xi_s3','xi_s4'], XF=['xf_c','xf_h','xf_m','xf_s0','xf_s1','xf_s2','xf_s3','xf_s4'];
+const XLAB={xi_c:'தொடக்கம் kWh',xi_h:'தொடக்கம் kVAh',xi_s0:'தொடக்கம் C1',xi_s1:'தொடக்கம் C2',xi_s2:'தொடக்கம் C3',xi_s3:'தொடக்கம் C4',xi_s4:'தொடக்கம் C5',
+ xf_c:'Final kWh',xf_h:'Final kVAh',xf_m:'MD',xf_s0:'Final C1',xf_s1:'Final C2',xf_s2:'Final C3',xf_s3:'Final C4',xf_s4:'Final C5'};
+document.addEventListener('DOMContentLoaded',()=>{});
+let seed={opening:{c:0,h:0,s:[0,0,0,0,0]},days:{}}, edits={}, dbRef=null, calc=new Map();
+
+function OPEN(){ const o=profile.open; if(o&&o.c!=null&&o.h!=null&&(o.s||[]).length===5&&o.s.every(v=>v!=null))return {c:o.c,h:o.h,s:[...o.s]}; return {c:seed.opening.c,h:seed.opening.h,s:[...seed.opening.s]}; }
+const sanMD=()=>profile.sm>0?profile.sm:null;
+const mdCell=n=>sanMD()&&n>sanMD()?`<div class="calc over"><small style="color:#fff">Sanctioned MD ${fmt(sanMD())}</small>மீறியது +${fmt(n-sanMD())}</div>`:'';
+const r6=x=>Math.round(x*1e6)/1e6;
+const fmt=(x,d=2)=>x==null||isNaN(x)?'–':Number(r6(x)).toLocaleString('en-IN',{maximumFractionDigits:d,minimumFractionDigits:0});
+function eff(d){ return edits[d]!==undefined?edits[d]:seed.days[d]; }
+const normB=r=>r?{c:r.c??null,h:r.h??null,m:r.m??null,s:[0,1,2,3,4].map(i=>(r.s||[])[i]??null)}:null;
+const normI=i=>i?{c:i.c??null,h:i.h??null,s:[0,1,2,3,4].map(k=>(i.s||[])[k]??null)}:null;
+const norm=r=>{ if(!r)return null; const o=normB(r); o.x=r.x&&r.x.f?{i:normI(r.x.i),f:normB(r.x.f)}:null; return o; };
+const done=r=>r&&r.c!=null&&r.h!=null&&r.m!=null&&r.s.every(v=>v!=null);
+const Y0=2026,NYR=10;
+const mi=k=>(+k.slice(0,4)-Y0)*12+(+k.slice(5,7)-1);
+const bk=mo=>(Y0+Math.floor(mo/12))+'-'+String(mo%12+1).padStart(2,'0');
+const allDates=()=>{const a=[];for(let y=Y0;y<Y0+NYR;y++)for(let m=0;m<12;m++){const n=new Date(y,m+1,0).getDate();for(let d=1;d<=n;d++)a.push(`${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`);}return a;};
+const DATES=allDates();
+
+// Same rules as the Excel sheet: initial = previous day's final; diff=MAX(0,final-initial); consumption=diff*2000;
+// "up to date" restarts every month; PF=MAX(0,kWh consumption/kVAh consumption); MD*2000; Total=sum of C1..C5 up-to-date; Total difference=Main up-to-date - Total.
+function compute(over){
+  const out=new Map(); let p=OPEN(); let curM=-1,acc=null;
+  const step=(key,mo,r,iv,extra)=>{
+    if(mo!==curM){curM=mo;acc={F:0,K:0,AI:[0,0,0,0,0]};}
+    const q=iv?{c:iv.c??p.c,h:iv.h??p.h,s:p.s.map((v,i)=>iv.s[i]??v)}:p;
+    const D=Math.max(0,r.c-q.c), I=Math.max(0,r.h-q.h), Y=r.s.map((v,i)=>Math.max(0,v-q.s[i]));
+    const E=D*MULT,J=I*MULT,AD=Y.map(v=>v*MULT);
+    acc.F+=E;acc.K+=J;AD.forEach((v,i)=>acc.AI[i]+=v);
+    const AN=acc.AI.reduce((a,b)=>a+b,0);
+    out.set(key,{prev:q,r,extra,D,E,F:acc.F,I,J,K:acc.K,L:J===0?null:Math.max(0,E/J),N:r.m*MULT,Y,AD,AI:[...acc.AI],AN,AO:acc.F-AN});
+    p={c:r.c,h:r.h,s:[...r.s]};
+  };
+  for(const d of DATES){
+    const r=norm(over&&over[d]!==undefined?over[d]:eff(d));
+    if(!done(r)) continue;
+    const mo=mi(d);
+    if(r.x&&done(r.x.f)) step(d+'x',mo,r.x.f,r.x.i,true);
+    step(d,mo,r,null,false);
   }
-  $('mt').innerHTML=h+'</tbody>';
-  bindMonth();
+  return out;
 }
-function rowHTML(d,x){
-    const k=x?d+'x':d, mo=+d.slice(5,7)-1; let h='';
-    const gc=(d_,kk)=>`<td class="g" data-k="${kk}"></td>`;
-    const inCell=(d_,f)=>x?`<td class="in st" data-sk="${f}"></td>`:`<td class="in"><input type="number" step="any" inputmode="decimal" data-f="${f}"></td>`;
-    h+=`<tr data-d="${d}" data-key="${k}"${x?' data-x="1"':''}><td class="d">${d.slice(8)}-${d.slice(5,7)}${x?' <span class="badge">கூடுதல்</span>':''}</td>`
-    +['B','C','D','E','F'].map(k=>k==='C'?inCell(d,'c'):gc(d,k)).join('')
-    +['G','H','I','J','K','L','M','N'].map(k=>k==='H'?inCell(d,'h'):k==='M'?inCell(d,'m'):gc(d,k)).join('')
-    +[0,1,2,3,4].map(i=>gc(d,'O'+i)).join('')+[0,1,2,3,4].map(i=>inCell(d,'s'+i)).join('')
-    +[0,1,2,3,4].map(i=>gc(d,'Y'+i)).join('')+[0,1,2,3,4].map(i=>gc(d,'AD'+i)).join('')+[0,1,2,3,4].map(i=>gc(d,'AI'+i)).join('')
-    +gc(d,'AN')+gc(d,'AO')+'</tr>';
-    return h;
-}
-function bindMonth(){
-  $('mt').querySelectorAll('input').forEach(inp=>{
-    inp.onchange=()=>{ const tr=inp.closest('tr'),d=tr.dataset.d; const rec={c:null,h:null,m:null,s:[null,null,null,null,null]};
-      tr.querySelectorAll('input').forEach(i=>{const v=i.value===''?null:parseFloat(i.value); if(i.dataset.f[0]==='s')rec.s[+i.dataset.f[1]]=v; else rec[i.dataset.f]=v;});
-      rec.x=(norm(eff(d))||{}).x||undefined; if(!rec.x)delete rec.x;
-      if(rec.c==null&&rec.h==null&&rec.m==null&&rec.s.every(v=>v==null))saveRec(d,null); else saveRec(d,rec); };
-  });
-  fillMonthValues(true);
-}
-function fillMonthValues(setInputs){
-  const mo=+$('msel').value;
-  $('mt').querySelectorAll('tbody tr').forEach(tr=>{
-    const d=tr.dataset.d, isX=!!tr.dataset.x, c=calc.get(tr.dataset.key), r=isX&&c?c.r:norm(eff(d));
-    if(isX){ tr.querySelectorAll('td.st').forEach(td=>{const f=td.dataset.sk; td.style.padding='6px 8px'; td.textContent=c?fmt(f[0]==='s'?c.r.s[+f[1]]:c.r[f]):'';}); }
-    tr.classList.toggle('empty',!c);
-    if(setInputs||true) tr.querySelectorAll('input').forEach(i=>{ if(document.activeElement===i)return; const f=i.dataset.f; const v=r?(f[0]==='s'?r.s[+f[1]]:r[f]):null; i.value=v??''; });
-    const p=c?c.prev:prevOf(d);
-    const vals=c?{B:p.c,D:c.D,E:c.E,F:c.F,G:p.h,I:c.I,J:c.J,K:c.K,L:c.L==null?null:fmt(c.L,3),N:c.N,AN:c.AN,AO:c.AO}:{B:p.c,G:p.h};
-    for(let i=0;i<5;i++){vals['O'+i]=p.s[i]; if(c){vals['Y'+i]=c.Y[i];vals['AD'+i]=c.AD[i];vals['AI'+i]=c.AI[i];}}
-    tr.querySelectorAll('td.g').forEach(td=>{const v=vals[td.dataset.k]; td.textContent=typeof v==='string'?v:fmt(v); td.classList.toggle('neg',td.dataset.k==='AO'&&v!=null&&Math.abs(v)>0.5); td.classList.toggle('over',td.dataset.k==='N'&&!!sanMD()&&v>sanMD());});
-  });
+function prevOf(date,over){ // initial reading for any date = last complete day before it
+  let p=OPEN();
+  for(const d of DATES){ if(d>=date)break; const r=norm(over&&over[d]!==undefined?over[d]:eff(d)); if(done(r)){ if(r.x&&done(r.x.f))p={c:r.x.f.c,h:r.x.f.h,s:[...r.x.f.s]}; p={c:r.c,h:r.h,s:[...r.s]}; } }
+  return p;
 }
 
-/* ---------- summary ---------- */
-function buildSummary(){
-  const rows=MN.map((n,mo)=>{
-    const ds=[...calc.keys()].filter(d=>+d.slice(5,7)-1===mo);
-    const dayN=ds.filter(k=>!k.endsWith('x')).length; if(!ds.length)return null;
-    const first=calc.get(ds[0]),last=calc.get(ds[ds.length-1]);
-    return {n,days:dayN,E:last.F,J:last.K,PF:last.K?last.F/last.K:null,MD:Math.max(...ds.map(d=>calc.get(d).N)),AI:last.AI,AN:last.AN,AO:last.AO,open:first.prev.s,close:last.r.s,oc:first.prev.c,cc:last.r.c};
-  });
-  const R=rows.filter(Boolean);
-  const PK=slotIdx(RT('ps')),NI=slotIdx(RT('ns')),NM=[0,1,2,3,4].filter(i=>!PK.includes(i)&&!NI.includes(i)); const sI=(a,ix)=>ix.reduce((t,i)=>t+a[i],0);
-  const th=a=>'<thead><tr>'+a.map(x=>`<th>${x}</th>`).join('')+'</tr></thead>';
-  let h=th(['மாதம்','நாட்கள்','Main kWh','kVAh','PF','Max MD (% of sanction)','C1','C2','C3','C4','C5','Total','Main − Total','Peak (C1+C2)','Normal (C4)','Night (C5)'])+'<tbody>';
-  R.forEach(x=>h+=`<tr><td class="l">${x.n}</td><td>${x.days}</td><td class="g">${fmt(x.E)}</td><td class="g">${fmt(x.J)}</td><td class="g">${x.PF==null?'–':fmt(x.PF,3)}</td><td class="g${sanMD()&&x.MD>sanMD()?' over':''}">${fmt(x.MD)}${sanMD()?` (${Math.round(x.MD/sanMD()*100)}%)`:''}</td>${x.AI.map(v=>`<td class="g">${fmt(v)}</td>`).join('')}<td class="g">${fmt(x.AN)}</td><td class="g">${fmt(x.AO)}</td><td class="g">${fmt(sI(x.AI,PK))}</td><td class="g">${fmt(sI(x.AI,NM))}</td><td class="g">${fmt(sI(x.AI,NI))}</td></tr>`);
-  if(R.length){const t=k=>R.reduce((a,x)=>a+x[k],0);
-    h+=`<tr class="tot"><td class="l">மொத்தம்</td><td>${t('days')}</td><td class="g">${fmt(t('E'))}</td><td class="g">${fmt(t('J'))}</td><td class="g"></td><td class="g"></td>${[0,1,2,3,4].map(i=>`<td class="g">${fmt(R.reduce((a,x)=>a+x.AI[i],0))}</td>`).join('')}<td class="g">${fmt(t('AN'))}</td><td class="g">${fmt(t('AO'))}</td><td class="g">${fmt(R.reduce((a,x)=>a+sI(x.AI,PK),0))}</td><td class="g">${fmt(R.reduce((a,x)=>a+sI(x.AI,NM),0))}</td><td class="g">${fmt(R.reduce((a,x)=>a+sI(x.AI,NI),0))}</td></tr>`;}
-  $('st1').innerHTML=h+'</tbody>';
-  let g=th(['மாதம்','','Main kWh','C1','C2','C3','C4','C5'])+'<tbody>';
+/* ---------- persistence: db capability (shared, durable) with local fallback ---------- */
+async function initStore(){
+  let db=null; try{ db=await claude.use('db'); }catch(e){}
+  if(db){
+    dbRef=db.collection('readings'); dbH=db;
+    db.collection('settings').doc('profile').onSnapshot(sn=>{ profile=sn.exists?(sn.data()||{}):{}; applyProfile(); },()=>{});
+    db.collection('bills').onSnapshot(sn=>{ const b={}; sn.docs.forEach(d=>b[d.id]=d.data()); bills=b; if(!$('bill').hidden)fillBill(false); },()=>{});
+    dbRef.onSnapshot(snap=>{
+      const e={}; snap.docs.forEach(s=>{const v=s.data(); e[s.id]=v.deleted?null:{c:v.c??null,h:v.h??null,m:v.m??null,s:v.s||[]};});
+      edits=e; $('status').textContent='சேமிப்பு: ஆன்லைன் ✓'; refreshAll(true);
+    },()=>{$('status').textContent='சேமிப்பு பிழை – உலாவியில் மட்டும்'; localLoad();});
+    setTimeout(()=>{ if($('status').textContent==='ஏற்றுகிறது…'){ $('status').textContent='சேமிப்பு தயாராகவில்லை – உலாவியில் மட்டும்'; localLoad(); } },10000);
+  } else { $('status').textContent='சேமிப்பு: உலாவியில் மட்டும்'; localLoad(); }
+}
+function localLoad(){ try{ profile=JSON.parse(localStorage.getItem('eb26p')||'{}'); }catch(e){profile={};} try{ bills=JSON.parse(localStorage.getItem('eb26b')||'{}'); }catch(e){bills={};} try{ edits=JSON.parse(localStorage.getItem('eb26')||'{}'); }catch(e){edits={};} applyProfile(); }
+async function saveRec(date,rec){
+  if(!allowSave(date,rec))return false;
+  edits[date]=rec; // null record = deleted
+  if(dbRef){ try{ await dbRef.doc(date).set(rec?{...rec,s:rec.s}:{deleted:true}); }catch(e){ $('status').textContent='சேமிக்க முடியவில்லை'; } }
+  else localSave('e',date);
+  refreshAll(false); return true;
+}
+
+/* ---------- profile ---------- */
+const PTXT=['name','cno','tariff','addr','addr2','email','gstin','mobile','volt','meter','circle'];
+function fillProfile(force){
+  const set=(id,v)=>{ const e=$(id); if(force||document.activeElement!==e)e.value=v??''; };
+  PTXT.forEach(k=>set('p_'+k,profile[k])); set('p_sd',profile.sd); set('p_sm',profile.sm); set('p_mult',profile.mult??MULT);
+  ['ind','peak','night','dem','min','tax','rent','sgt'].forEach(k=>set('q_'+k,RT(k))); set('q_levy',RT('levy')); set('q_ps',RT('ps')); set('q_ns',RT('ns'));
+  const o=OPEN(); set('p_o_c',o.c); set('p_o_h',o.h); o.s.forEach((v,i)=>set('p_o_s'+i,v));
+}
+function updateBanner(){
+  const b=$('banner'); const parts=[];
+  if(profile.name)parts.push(`<b>${esc(profile.name)}</b>`);
+  if(profile.cno)parts.push('சேவை எண் '+esc(profile.cno));
+  { const sdv=profile.sd||profile.sm; if(sdv)parts.push('Sanctioned Demand <b>'+fmt(sdv)+' kVA</b>'); }
+  b.innerHTML=parts.length?parts.join(' · '):'நிறுவன விவரம் இன்னும் உள்ளிடப்படவில்லை – "நிறுவன விவரம்" தாவலில் சேர்க்கவும்.';
+}
+const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let profUnlocked=false;
+function profLockInfo(){
+  if(!NATIVE)return {locked:false};
+  if(roleOf()!=='admin')return {locked:true,mode:'view',why:'🔒 நிறுவன விவரத்தைத் தலைமை (Admin) மட்டுமே மாற்றலாம். இங்கே பார்க்க மட்டும்.'};
+  if(!profile.savedAt)return {locked:false,mode:'first'};
+  if(profUnlocked)return {locked:false,mode:'open'};
+  return {locked:true,mode:'pin',why:'🔒 மாற்ற, கீழே உங்கள் (தலைமை) உள்நுழைவு PIN-ஐ உள்ளிட்டுத் திறக்கவும்.'};
+}
+function renderProfView(){
+  const pv=$('profview'); const adm=roleOf()==='admin'||!NATIVE; document.body.classList.toggle('nonadmin',!adm); pv.hidden=adm; if(adm)return;
+  const kv=(k,v)=>v==null||v===''?'':'<div class="kv"><span>'+k+'</span><b>'+v+'</b></div>';
+  const sdv=profile.sd||profile.sm;
+  pv.innerHTML='<div class="card"><h2>நிறுவனம் <span class="badge">Company</span></h2>'
+   +'<p style="font-size:1.15rem;font-weight:800;margin:4px 0">'+esc(profile.name||'')+'</p>'
+   +kv('தொழிற்சாலை முகவரி',esc(profile.addr||''))+kv('நிர்வாக அலுவலக முகவரி',esc(profile.addr2||''))+kv('சேவை எண்',esc(profile.cno||''))
+   +kv('Sanctioned Demand',sdv?fmt(sdv)+' kVA':'')+'</div>'
