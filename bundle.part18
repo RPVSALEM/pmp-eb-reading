@@ -1,0 +1,102 @@
+    R.title='Daily Readings - '+EMN[m]+' '+y; R.file='Daily_'+EMN[m]+'_'+y;
+    R.head=['Date','Units','KVAH','C1','C2','C4','C5','MD','PF','Diff'];
+    keys(yo+m).forEach(k=>{ const c=calc.get(k), tot=c.AD.reduce((a,b)=>a+b,0);
+      R.rows.push([k.split('-').reverse().join('-'),rn(c.E),rn(c.J),...[0,1,3,4].map(i=>rn(c.AD[i])),rn(c.N),c.L==null?'':Math.round(c.L*1000)/1000,rn(c.E-tot)]); });
+    if(R.rows.length){ const s=i=>rn(R.rows.reduce((a,r)=>a+(+r[i]||0),0)); R.rows.push(['Total',s(1),s(2),s(3),s(4),s(5),s(6),Math.max(...R.rows.map(r=>+r[7]||0)),'',s(9)]); }
+  }else if(type==='sum'){
+    R.title='Monthly Summary - '+y; R.file='Summary_'+y; R.head=['Month','Days','Units','KVAH','PF','Max MD'];
+    let D=0,E=0,H=0,M=0;
+    for(let i=0;i<12;i++){ const ks=keys(yo+i); if(!ks.length)continue; const cs=ks.map(k=>calc.get(k)), last=cs[cs.length-1], md=Math.max(...cs.map(c=>c.N));
+      R.rows.push([EMN[i],ks.length,rn(last.F),rn(last.K),last.K?Math.round(last.F/last.K*1000)/1000:'',rn(md)]); D+=ks.length;E+=last.F;H+=last.K;M=Math.max(M,md); }
+    if(R.rows.length)R.rows.push(['Total',D,rn(E),rn(H),H?Math.round(E/H*1000)/1000:'',rn(M)]);
+  }else if(type==='solar'){
+    R.title='Solar Savings - '+EMN[m]+' '+y; R.file='Solar_'+EMN[m]+'_'+y; R.head=['Description','Amount (Rs.)'];
+    const ks=keys(yo+m), b=bills[bk(yo+m)]||{};
+    if(ks.length){ const B=monthBillAmt(yo+m), last=calc.get(ks[ks.length-1]);
+      const rates=ratesFor(yo+m);
+      const gross=last.AI.map((x,i)=>(b.g||[])[i]!=null?b.g[i]:x), recMD=b.md!=null?b.md:Math.max(...ks.map(k=>calc.get(k).N));
+      const S=solarCalc(B,{gross,recMD,rates},b.sr,b.com);
+      if(S)R.rows=[['EB only (without Solar)',S.ebOnly],['Pay to EB',B.net],['Pay to Solar company',Math.round(S.vendor)],['Commission',S.comm],['Total with Solar',S.total],['Savings by Solar',S.save],['Cost per unit: EB only',Math.round(S.pu0*100)/100],['Cost per unit: with Solar',Math.round(S.pu1*100)/100],['Savings per unit',Math.round((S.pu0-S.pu1)*100)/100]]; }
+  }else{
+    R.title='Bill Calculation - '+EMN[m]+' '+y; R.file='Bill_'+EMN[m]+'_'+y; R.head=['Description','Units','Amount (Rs.)'];
+    const B=roleOf()==='admin'?monthBillAmt(yo+m):null;
+    if(B)R.rows=[['Industrial Consumption',B.uInd,B.e1],['Peak Hour Consumption',B.uPk,B.e2],['Night Hour Consumption (5% Rebate) (-)',B.uNi,B.e3],['Total Energy Charges','',B.eTot],['Demand Charges (KVA)',rn(B.billedMD),B.dem],['Meter Rent','',B.rent],['Levy for exceeding con. demand (KVA)',rn(B.levyUnits),B.levy],['Electricity Tax','',B.etax],['Rounding off','',B.rounding],['Assessment Amount','',B.assess],['Adjustment Charges (Not Affecting)','',B.oa],['Self Generation Tax',rn(B.usedTot),B.sgt],['Net Amount Payable','',B.net]];
+  }
+  if(type==='day'&&roleOf()!=='admin'){ const no=a=>a.filter((_,i)=>i!==7); R.head=no(R.head); R.rows=R.rows.map(no); }
+  return R;
+}
+const cell=v=>typeof v==='number'?v.toLocaleString('en-IN',{maximumFractionDigits:3}):String(v);
+function showRep(){
+  $('r_bopt').hidden=$('r_bopt').disabled=roleOf()!=='admin'; if(roleOf()!=='admin'&&$('r_type').value==='bill')$('r_type').value='day';
+  $('r_mbox').hidden=$('r_type').value==='sum'; $('r_msg').textContent='';
+  const R=repData();
+  $('r_tbl').innerHTML='<thead><tr>'+R.head.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+(R.rows.length?R.rows.map(r=>'<tr>'+r.map((v,i)=>'<td'+(i?'':' class="l"')+'>'+cell(v)+'</td>').join('')+'</tr>').join(''):'<tr><td colspan="'+R.head.length+'">No data for this period</td></tr>')+'</tbody>';
+}
+['r_type','r_month'].forEach(i=>$(i).onchange=showRep); $('r_year').onchange=()=>{ repMonths(); showRep(); };
+const asc=s=>String(s).replace(/[^\x20-\x7e]/g,'?');
+function makePdf(R){
+  const W=842,H=595,M=36,n=R.head.length, first=n===3?2.6:1.4, unit=(W-2*M)/(n-1+first), wd=R.head.map((_,i)=>unit*(i?1:first));
+  const esc=s=>asc(s).replace(/[\\()]/g,'\\$&'), tw=(s,z)=>[...s].reduce((a,c)=>a+(/[0-9]/.test(c)?.556:/[.,: ]/.test(c)?.278:c==='-'?.333:.62),0)*z;
+  const txt=(x,y,s,z,b)=>'BT /F'+(b?2:1)+' '+z+' Tf '+x.toFixed(1)+' '+y.toFixed(1)+' Td ('+esc(s)+') Tj ET\n';
+  const pages=[]; const per=26;
+  for(let p=0;p<Math.max(1,Math.ceil(R.rows.length/per));p++){
+    let y=H-M-16, s=txt(M,y,R.company,16,1); y-=18; s+=txt(M,y,R.title,12,0); y-=24;
+    const line=(cells,b)=>{ let x=M; cells.forEach((v,i)=>{ const t=cell(v); s+=txt(i?x+wd[i]-4-tw(t,9):x+2,y,t,9,b); x+=wd[i]; }); s+='0.75 G '+M+' '+(y-5)+' m '+(W-M)+' '+(y-5)+' l S 0 G\n'; y-=17; };
+    line(R.head,1); R.rows.slice(p*per,(p+1)*per).forEach((r,i)=>line(r,/^(Total$|Net|Assessment)/.test(r[0])));
+    pages.push(s);
+  }
+  const o=['<</Type/Catalog/Pages 2 0 R>>','', '<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>','<</Type/Font/Subtype/Type1/BaseFont/Helvetica-Bold>>'];
+  const kids=[]; pages.forEach(s=>{ const id=o.length+1; kids.push(id+' 0 R'); o.push('<</Type/Page/Parent 2 0 R/MediaBox[0 0 '+W+' '+H+']/Resources<</Font<</F1 3 0 R/F2 4 0 R>>>>/Contents '+(id+1)+' 0 R>>','<</Length '+s.length+'>>\nstream\n'+s+'endstream'); });
+  o[1]='<</Type/Pages/Kids['+kids.join(' ')+']/Count '+kids.length+'>>';
+  let f='%PDF-1.4\n'; const off=[]; o.forEach((b,i)=>{ off.push(f.length); f+=(i+1)+' 0 obj\n'+b+'\nendobj\n'; });
+  const x=f.length; f+='xref\n0 '+(o.length+1)+'\n0000000000 65535 f \n'+off.map(v=>String(v).padStart(10,'0')+' 00000 n \n').join('')+'trailer\n<</Size '+(o.length+1)+'/Root 1 0 R>>\nstartxref\n'+x+'\n%%EOF';
+  return Uint8Array.from(f,c=>c.charCodeAt(0));
+}
+function zip(files){
+  const te=new TextEncoder(), crc=d=>{ let c=~0; for(const b of d){ c^=b; for(let k=0;k<8;k++)c=(c>>>1)^(0xEDB88320&-(c&1)); } return (~c)>>>0; };
+  const le=(v,n)=>Array.from({length:n},(_,i)=>(v>>>(8*i))&255), out=[], dir=[]; let at=0;
+  files.forEach(([name,text])=>{ const nm=te.encode(name), d=te.encode(text), c=crc(d), com=[...le(20,2),...le(0x800,2),...le(0,2),...le(0,2),...le(33,2),...le(c,4),...le(d.length,4),...le(d.length,4),...le(nm.length,2),...le(0,2)];
+    const lh=[...le(0x04034b50,4),...com,...nm]; dir.push(...le(0x02014b50,4),...le(20,2),...com,...le(0,2),...le(0,2),...le(0,2),...le(0,4),...le(at,4),...nm); out.push(...lh,...d); at+=lh.length+d.length; });
+  out.push(...dir,...le(0x06054b50,4),...le(0,4),...le(files.length,2),...le(files.length,2),...le(dir.length,4),...le(at,4),...le(0,2)); return new Uint8Array(out);
+}
+function makeXlsx(R){
+  const x=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  const all=[[R.company],[R.title],[],R.head,...R.rows];
+  const data=all.map((r,ri)=>'<row r="'+(ri+1)+'">'+r.map((v,ci)=>{ const ref=String.fromCharCode(65+ci)+(ri+1), s=(ri<2||ri===3)?' s="1"':''; return typeof v==='number'?'<c r="'+ref+'"'+s+'><v>'+v+'</v></c>':'<c r="'+ref+'" t="inlineStr"'+s+'><is><t>'+x(v)+'</t></is></c>'; }).join('')+'</row>').join('');
+  const ns='xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"', rel='http://schemas.openxmlformats.org/officeDocument/2006/relationships', hd='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+  return zip([['[Content_Types].xml',hd+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>'],
+    ['_rels/.rels',hd+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="'+rel+'/officeDocument" Target="xl/workbook.xml"/></Relationships>'],
+    ['xl/workbook.xml',hd+'<workbook '+ns+' xmlns:r="'+rel+'"><sheets><sheet name="Report" sheetId="1" r:id="rId1"/></sheets></workbook>'],
+    ['xl/_rels/workbook.xml.rels',hd+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="'+rel+'/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="'+rel+'/styles" Target="styles.xml"/></Relationships>'],
+    ['xl/styles.xml',hd+'<styleSheet '+ns+'><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="2"><xf/><xf fontId="1" applyFont="1"/></cellXfs></styleSheet>'],
+    ['xl/worksheets/sheet1.xml',hd+'<worksheet '+ns+'><cols><col min="1" max="1" width="'+(R.head.length===3?32:14)+'" customWidth="1"/><col min="2" max="'+R.head.length+'" width="14" customWidth="1"/></cols><sheetData>'+data+'</sheetData></worksheet>']]);
+}
+async function outFile(kind){
+  const R=repData(); if(!R.rows.length){ $('r_msg').textContent='No data for this period'; return; }
+  const xl=kind==='xls', bytes=xl?makeXlsx(R):makePdf(R), name=asc(R.file)+(xl?'.xlsx':'.pdf');
+  if(NATIVE){ let s=''; for(let i=0;i<bytes.length;i+=8192)s+=String.fromCharCode.apply(null,bytes.subarray(i,i+8192));
+    const r=await call('fileOut',{name,b64:btoa(s),mode:kind==='prt'?'print':'share'}); $('r_msg').textContent=r&&r.error?'Error: '+r.error:r&&r.saved?'Saved in Downloads: '+r.saved:''; return; }
+  const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([bytes])); a.download=name; a.click(); $('r_msg').textContent=name+' downloaded';
+}
+$('r_pdf').onclick=()=>outFile('pdf'); $('r_xls').onclick=()=>outFile('xls'); $('r_prt').onclick=()=>outFile('prt');
+
+/* ---------- daily report for WhatsApp ---------- */
+function reportText(key){
+  const c=calc.get(key); if(!c)return '';
+  const dd=key.slice(8,10)+'-'+key.slice(5,7)+'-'+key.slice(0,4), mo=mi(key);
+  const ks=[...calc.keys()].filter(k=>mi(k)===mo&&k<=key+'x'); const mdm=Math.max(...ks.map(k=>calc.get(k).N));
+  const pfm=c.K?c.F/c.K:null;
+  const f=(x,d=2)=>x==null||isNaN(x)?'–':Number(x).toLocaleString('en-IN',{maximumFractionDigits:d,minimumFractionDigits:d});
+  return `*${profile.name||'EB Reading'}*\nEB ரீடிங் – ${dd}\n\n`+
+   `⚡ இன்றைய kWhr: ${f(c.E)}\n`+
+   `🔌 இன்றைய KVAH: ${f(c.J)}\n`+
+   `📈 இன்றைய MD: ${f(c.N)} KVA\n`+
+   `📊 PF (இன்று): ${c.L==null?'–':f(c.L,3)}\n\n`+
+   `🗓 ${MN[mo%12]} 1 முதல் ${dd.slice(0,2)} வரை (Monthly Updated):\n`+
+   `• Main − Total வேறுபாடு: ${f(c.AO,0)} யூனிட்\n• kWhr மொத்தம்: ${f(c.F)}\n• KVAH மொத்தம்: ${f(c.K)}\n• PF (மாதம்): ${pfm==null?'–':f(pfm,3)}\n• அதிகபட்ச MD (மாதம்): ${f(mdm)} KVA`+
+   (profile.sm&&mdm>profile.sm?`\n🚨 எச்சரிக்கை: MD ${f(mdm)} > Sanction ${f(profile.sm,0)} KVA!`:'');
+}
+function showReport(key){
+  const t=reportText(key); if(!t)return; const box=$('rv');
+  box.innerHTML=`<div class="card"><h2>இன்றைய ரிப்போர்ட் – WhatsApp-க்கு</h2><textarea id="rp_t" rows="12" style="width:100%" readonly></textarea><div class="row"><button class="btn" id="rp_wa">WhatsApp-ல் அனுப்பு</button><button class="btn sec" id="rp_cp">நகலெடு</button><button class="btn sec" id="rp_x">மூடு</button></div><p class="note">WhatsApp திறக்கும்; அனுப்பு (Send) பட்டனை ஒருமுறை அழுத்தினால் போதும்.</p></div>`;
+  $('rp_t').value=t;
