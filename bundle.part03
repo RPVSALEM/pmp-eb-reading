@@ -1,3 +1,54 @@
+                        val i = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, t) }
+                        try {
+                            startActivity(Intent(i).setPackage("com.whatsapp"))
+                        } catch (e: ActivityNotFoundException) {
+                            startActivity(Intent.createChooser(i, "அனுப்பு"))
+                        }
+                        result.success(mapOf("ok" to 1))
+                    }
+                    "fileOut" -> {
+                        val a = call.arguments as Map<*, *>
+                        val name = File(a["name"] as String).name
+                        val bytes = Base64.decode(a["b64"] as String, Base64.DEFAULT)
+                        if (a["mode"] == "print") {
+                            printPdf(name, bytes)
+                            result.success(mapOf("ok" to 1))
+                        } else if (Build.VERSION.SDK_INT < 29) {
+                            result.success(mapOf("error" to "Android 10 or newer is needed to save files; use Print"))
+                        } else {
+                            saveAndShare(name, bytes)
+                            result.success(mapOf("ok" to 1, "saved" to name))
+                        }
+                    }
+                    "listPending" -> {
+                        val names = (pend.listFiles { f -> f.name.endsWith(".jpg") || f.name.endsWith(".txt") } ?: arrayOf()).map { it.name }.sorted()
+                        result.success(mapOf("names" to names))
+                    }
+                    "readPending" -> {
+                        val n = File((call.arguments as Map<*, *>)["name"] as String).name
+                        val js = File(pend, n.removeSuffix(".jpg") + ".json")
+                        if (n.endsWith(".txt")) { result.success(mapOf("text" to File(pend, n).readText())); return@setMethodCallHandler }
+                        result.success(
+                            mapOf(
+                                "b64" to Base64.encodeToString(File(pend, n).readBytes(), Base64.NO_WRAP),
+                                "json" to (if (js.exists()) js.readText() else null)
+                            )
+                        )
+                    }
+                    "deletePending" -> {
+                        val n = File((call.arguments as Map<*, *>)["name"] as String).name
+                        File(pend, n).delete(); File(pend, n.removeSuffix(".jpg") + ".json").delete()
+                        result.success(mapOf("ok" to 1))
+                    }
+                    else -> result.success(mapOf("ok" to 1))
+                }
+            } catch (e: Exception) {
+                result.success(mapOf("error" to e.toString()))
+            }
+        }
+    }
+}
+@@@FILE keystore.b64@@@
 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
 @@@FILE data.json@@@
 {"opening":{"c":189.56,"h":198.62,"s":[31.33,31.61,0.0,69.45,57.15]},"days":{
@@ -67,36 +118,3 @@ MIIKZgIBAzCCChAGCSqGSIb3DQEHAaCCCgEEggn9MIIJ+TCCBcAGCSqGSIb3DQEHAaCCBbEEggWtMIIF
 "2026-03-05":{"c":770.5,"h":798.12,"m":0.532,"s":[125.9,125.66,0.0,285.76,233.16]},
 "2026-03-06":{"c":780.9,"h":808.8,"m":0.532,"s":[127.6,127.51,0.0,289.64,236.13]},
 "2026-03-07":{"c":790.3,"h":818.47,"m":0.542,"s":[128.7,129.32,0.0,292.78,239.48]},
-"2026-03-08":{"c":800.66,"h":829.02,"m":0.542,"s":[130.69,130.94,0.0,296.63,242.38]},
-"2026-03-09":{"c":811.5,"h":840.23,"m":0.542,"s":[132.45,132.89,0.0,300.73,245.41]},
-"2026-03-10":{"c":822.02,"h":851.0,"m":0.542,"s":[134.23,134.63,0.0,304.77,248.38]},
-"2026-03-11":{"c":832.48,"h":861.78,"m":0.542,"s":[135.79,136.51,0.0,308.54,251.63]},
-"2026-03-12":{"c":843.42,"h":873.08,"m":0.542,"s":[137.52,138.45,0.0,312.54,254.9]},
-"2026-03-13":{"c":854.65,"h":884.57,"m":0.542,"s":[139.41,140.44,0.0,316.6,258.19]},
-"2026-03-14":{"c":865.77,"h":896.12,"m":0.547,"s":[141.12,142.44,0.0,320.87,261.33]},
-"2026-03-15":{"c":875.46,"h":905.99,"m":0.547,"s":[142.73,143.9,0.0,324.53,264.23]},
-"2026-03-16":{"c":885.91,"h":916.71,"m":0.547,"s":[144.47,145.61,0.0,328.36,267.45]},
-"2026-03-17":{"c":895.08,"h":926.19,"m":0.547,"s":[146.28,146.16,0.0,332.01,270.62]},
-"2026-03-18":{"c":904.8,"h":936.29,"m":0.547,"s":[147.62,147.29,0.0,336.05,273.82]},
-"2026-03-19":{"c":915.8,"h":947.37,"m":0.547,"s":[150.16,149.49,0.0,340.15,275.98]},
-"2026-03-20":{"c":925.94,"h":957.79,"m":0.547,"s":[151.66,151.19,0.0,344.08,279.0]},
-"2026-03-21":{"c":937.31,"h":969.54,"m":0.547,"s":[153.54,153.09,0.0,348.35,282.31]},
-"2026-03-22":{"c":946.83,"h":979.28,"m":0.547,"s":[155.26,154.64,0.0,352.11,284.81]},
-"2026-03-23":{"c":957.03,"h":989.77,"m":0.547,"s":[156.84,156.4,0.0,355.74,288.03]},
-"2026-03-24":{"c":967.77,"h":1000.8,"m":0.547,"s":[158.46,158.36,0.0,359.85,291.08]},
-"2026-03-25":{"c":978.16,"h":1011.42,"m":0.549,"s":[160.21,160.06,0.0,363.74,294.14]},
-"2026-03-26":{"c":989.09,"h":1022.67,"m":0.549,"s":[161.97,162.08,0.0,367.8,297.22]},
-"2026-03-27":{"c":1000.38,"h":1034.33,"m":0.549,"s":[163.73,164.02,0.0,372.09,300.53]},
-"2026-03-28":{"c":1010.97,"h":1045.17,"m":0.549,"s":[165.54,165.75,0.0,376.08,303.58]},
-"2026-03-29":{"c":1018.21,"h":1052.56,"m":0.549,"s":[167.13,167.15,0.0,377.64,306.28]},
-"2026-03-30":{"c":1029.08,"h":1063.72,"m":0.549,"s":[168.95,168.96,0.0,381.84,309.32]},
-"2026-03-31":{"c":1039.17,"h":1073.99,"m":0.549,"s":[170.45,170.66,0.0,385.58,312.48]},
-"2026-04-01":{"c":1049.53,"h":1084.61,"m":0.51,"s":[172.15,172.42,0.0,389.46,315.49]},
-"2026-04-02":{"c":1059.56,"h":1094.86,"m":0.51,"s":[174.07,174.04,0.0,393.15,318.28]},
-"2026-04-03":{"c":1070.33,"h":1105.91,"m":0.521,"s":[175.7,175.92,0.0,397.18,321.53]},
-"2026-04-04":{"c":1081.4,"h":1117.29,"m":0.535,"s":[177.68,177.84,0.0,401.33,324.53]},
-"2026-04-05":{"c":1091.26,"h":1127.31,"m":0.535,"s":[179.43,179.31,0.0,405.17,327.34]},
-"2026-04-06":{"c":1100.77,"h":1137.05,"m":0.545,"s":[180.93,180.99,0.0,408.4,330.44]},
-"2026-04-07":{"c":1111.14,"h":1147.65,"m":0.545,"s":[182.65,182.79,0.0,412.04,333.64]},
-"2026-04-08":{"c":1121.44,"h":1158.15,"m":0.545,"s":[184.48,184.41,0.0,415.95,336.59]},
-"2026-04-09":{"c":1131.87,"h":1168.85,"m":0.545,"s":[186.44,186.06,0.0,419.99,339.38]},
