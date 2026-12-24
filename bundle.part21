@@ -25,4 +25,3 @@ document.querySelector('[data-tab="month"]').addEventListener('click',()=>{build
   initStore();
 })();
 </script>
-@@@END@@@
