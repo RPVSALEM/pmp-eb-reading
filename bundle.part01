@@ -69,6 +69,15 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       ..loadFlutterAsset('assets/index.html');
   }
 
+  // phone Back button: previous page first, leave the app only from the home page
+  Future<void> _back() async {
+    try {
+      final r = await ctl.runJavaScriptReturningResult('window.__back ? window.__back() : 0');
+      if (r.toString().contains('1')) return;
+    } catch (_) {}
+    await SystemNavigator.pop();
+  }
+
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
@@ -143,9 +152,15 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-        backgroundColor: const Color(0xFFEEF1EE),
-        body: SafeArea(child: WebViewWidget(controller: ctl)),
+  Widget build(BuildContext context) => PopScope(
+        canPop: false,
+        onPopInvokedWithResult: (didPop, result) {
+          if (!didPop) _back();
+        },
+        child: Scaffold(
+          backgroundColor: const Color(0xFFEEF1EE),
+          body: SafeArea(child: WebViewWidget(controller: ctl)),
+        ),
       );
 }
 
