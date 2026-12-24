@@ -1,0 +1,128 @@
+   +row(9,'Total Energy Charges','',B.eTot,'tot')
+   +row(10,`Demand Charges @ ₹${R.dem}/KVA (பதிவான ${fm(B.rec)}, 90% Sanction ${fm((R.sm||0)*R.min/100)})`,fm(B.billedMD),B.dem)
+   +row(11,'Total Demand and Energy Charges','',B.de,'tot')
+   +row(12,'Meter Rent','',B.rent)+row(14,'Levy for exceeding con. demand',fm(B.levyUnits)+' KVA',B.levy)
+   +row(18,`Electricity Tax ${R.tax}%`,'',B.etax)+row('','Rounding off','',B.rounding)
+   +row(21,'Assessment Amount','',B.assess,'tot')+row(22,'Adjustment Charges (Not Affecting)','',B.oa)+OAL.map((l,i)=>oaV[i]?row('','&nbsp;&nbsp;'+l,'',oaV[i]):'').join('')
+   +row(24,`Self Generation Tax @ ₹${R.sgt}/solar unit`,fm(B.usedTot),B.sgt)
+   +row('','Net Amount Payable','',B.net,'big')+'</tbody>';
+  $('bt').innerHTML=t;
+  const act=v('b_act'); let note='ஷீட் Gross = C1–C5 தினசரி ரீடிங் வித்தியாசம் ×'+multOn(bk(+$('bsel').value)+'-31')+'; "EB Gross" உள்ளிட்டால் அதுவே பில் கணக்கில் வரும். Solar கழிவு ஒவ்வொரு Slot-இலும் அதன் Gross units-ஐ மீறாது.';
+  if(act!=null)note+=` EB பில் ₹${fm(act)}; வித்தியாசம் ₹${fm(B.net-act)}. (EB பில் 4 தசம ரீடிங் எடுக்கும்; ஷீட் 2 தசமம். மேலே EB Gross, EB MD உள்ளிட்டால் வித்தியாசம் மறையும்.)`;
+  if(B.levyUnits>0)note+=' கவனம்: Sanction MD மீறப்பட்டது; மீறிய '+fm(B.levyUnits)+' KVA-க்கு இரட்டை விகிதம் ₹'+fm(R.levy)+'/KVA.';
+  $('bnote').textContent=note;
+}
+
+[...[0,1,2,3,4].map(i=>'b_s'+i),...[0,1,2,3,4].map(i=>'b_g'+i),...OAL.map((_,i)=>'b_oa'+i),'b_md','b_act','b_sr','b_com'].forEach(id=>$(id).addEventListener('input',buildBill));
+$('bsave').onclick=async()=>{
+  if(roleOf()!=='admin'){ deny('பில் கணக்கை தலைமை (Admin) மட்டுமே சேமிக்கலாம்'); return; }
+  const v=id=>{const x=$(id).value;return x===''?null:parseFloat(x);};
+  const rec={solar:[0,1,2,3,4].map(i=>v('b_s'+i)),g:[0,1,2,3,4].map(i=>v('b_g'+i)),oa:OAL.map((_,i)=>v('b_oa'+i)),md:v('b_md'),act:v('b_act'),sr:v('b_sr'),com:v('b_com')}; const k=bkey(); bills[k]=rec;
+  if(dbH){ try{ await dbH.collection('bills').doc(k).set(rec); }catch(e){ $('bmsg').textContent='சேமிக்க முடியவில்லை'; return; } }
+  else localSave('b',k);
+  $('bmsg').textContent='சேமிக்கப்பட்டது';
+};
+
+/* ---------- Android app layer (only active inside the APK WebView) ---------- */
+const NATIVE=!!window.EBNative;
+const PEND={}; let PID=0, tm={}, cfg={}, users=[], ME=null;
+window.__resp=(id,s)=>{ const f=PEND[id]; if(f){ delete PEND[id]; f(JSON.parse(s)); } };
+function call(cmd,args){ return new Promise(res=>{ const id=++PID; PEND[id]=res;
+  try{ window.EBNative.postMessage(JSON.stringify({id,cmd,args:args||{}})); }catch(e){ delete PEND[id]; res({error:String(e)}); return; }
+  setTimeout(()=>{ if(PEND[id]){ delete PEND[id]; res({error:'timeout'}); } },cmd==='gemini'?150000:70000); }); }
+let ptm=null;
+function persist(){ if(!NATIVE)return; clearTimeout(ptm); ptm=setTimeout(()=>{ call('save',{text:JSON.stringify({data:{edits,profile,bills,users,tm},cfg})}); },300); }
+function localSave(kind,key){
+  if(NATIVE){ tm[kind+':'+key]=Date.now(); persist(); scheduleSync(); return; }
+  try{ if(kind==='e')localStorage.setItem('eb26',JSON.stringify(edits)); if(kind==='p')localStorage.setItem('eb26p',JSON.stringify(profile)); if(kind==='b')localStorage.setItem('eb26b',JSON.stringify(bills)); }catch(e){}
+}
+function mergeRemote(r){ let ch=false; const rt=r.tm||{};
+  for(const k in rt){ if(rt[k]>(tm[k]||0)){ const kind=k[0], key=k.slice(2);
+    if(kind==='e'){ const v=(r.edits||{})[key]; edits[key]=v===undefined?null:v; }
+    else if(kind==='p'){ profile=r.profile||{}; }
+    else if(kind==='u'){ users=r.users||[]; }
+    else if(kind==='b'){ const v=(r.bills||{})[key]; if(v===undefined)delete bills[key]; else bills[key]=v; }
+    tm[k]=rt[k]; ch=true; } }
+  return ch; }
+const setDr=(t,err)=>{ const e=$('dr_msg'); if(e){ e.textContent=t; e.className='msg'+(err?' err':''); } const l=$('lg_msg'); if(l&&getComputedStyle($('login')).display!=='none')l.textContent=t; };
+let syncing=false, stimer=null;
+function scheduleSync(){ if(!NATIVE||!cfg.drive)return; clearTimeout(stimer); stimer=setTimeout(()=>driveSync(),4000); }
+async function driveSync(){
+  if(syncing||!cfg.drive||!cfg.fid)return; syncing=true; if(!AUTO)setDr('Drive ஒத்திசைவு…');
+  try{
+    const d=await call('driveDown',{id:cfg.fid}); if(d.error)throw d.error;
+    let r={}; if(d.text){ try{ r=JSON.parse(d.text); }catch(e){} if(mergeRemote(r)){ persist(); applyProfile(); refreshAll(true); syncMe(); } }
+    const rt=r.tm||{}; let need=!d.text; if(roleOf()==='view')need=false; for(const k in tm){ if(tm[k]>(rt[k]||0)){ need=true; break; } }
+    if(need){ const u=await call('driveUp',{id:cfg.fid,text:JSON.stringify({app:'pmp-eb',edits,profile,bills,users,tm})}); if(u.error)throw u.error; }
+    setDr('Drive: ஒத்திசைந்தது ✓ '+new Date().toLocaleTimeString()); $('status').textContent='சேமிப்பு: Google Drive ✓ (பகிரப்பட்டது)';
+  }catch(e){ setDr('Drive பிழை: '+e,true); $('status').textContent='Drive பிழை – போனில் சேமிக்கப்பட்டது'; }
+  syncing=false; }
+const DRIVE_FILE='eb_data.json';
+let AUTO=true;
+if(NATIVE){
+  setInterval(()=>{ if(cfg.drive&&!document.hidden){ AUTO=true; driveSync(); } },15000);
+  document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&cfg.drive)driveSync(); });
+}
+async function pickFile(mode){
+  if(mode==='create'&&roleOf()!=='admin'){ setDr('புதிய கோப்பை தலைமை (Admin) மட்டுமே உருவாக்கலாம்',true); return; }
+  setDr('Google உள்நுழைவு / Drive தேடல்…');
+  const r=await call('drivePick',{mode}); if(!r||r.error){ setDr('பிழை: '+(r&&r.error),true); return; }
+  cfg.drive=true; cfg.fid=r.id; cfg.gmail=r.email; delete cfg.needRelink; persist();
+  setDr((r.created?'புதிய Drive கோப்பு உருவாக்கப்பட்டது (PMP EB Reading ஃபோல்டர்) ✓ ':'Drive கோப்பு இணைக்கப்பட்டது ✓ ')+(r.email||''));
+  await driveSync();
+  if(r.created){ users.filter(x=>x.mail).forEach(x=>call('driveShare',{id:cfg.fid,email:x.mail})); }
+}
+/* ---- Gemini reading of the notebook photo ---- */
+const PROMPT=`This is a photo of a handwritten notebook page with daily electricity meter readings. The page has up to 5 day-columns side by side; each column has a date at the top (format dd-mm-yy) and about 30 numbers/rows from top to bottom:
+row1 status word (Good); rows 2-3 misc; row4 frequency; row5 misc; row6 power factor; row7 misc;
+row8 = total kWhr (call it c); rows 9,10,11,12,13 = kWhr of slots C1,C2,C3,C4,C5 (C3 is always 0);
+rows 14,15 misc; row16 = total KVAH (kvah); rows 17..21 = KVAH of slots C1..C5 (k1..k5); row22 power factor; row23 frequency; row24 misc (about 0.02); rows 25..30 = six MD (maximum demand) values.
+Read EVERY column, left to right. Return ONLY JSON, no commentary: {"columns":[{"date":"dd-mm-yy","c":0,"c1":0,"c2":0,"c3":0,"c4":0,"c5":0,"kvah":0,"k1":0,"k2":0,"k3":0,"k4":0,"k5":0,"md":[0,0,0,0,0,0]}]}
+Numbers must be decimals exactly as written. If a value is unreadable use null (never guess).`;
+function parseJ(t){ if(!t)return null; t=String(t).replace(/```json|```/g,''); const a=t.indexOf('{'), b=t.lastIndexOf('}'); if(a<0||b<a)return null; try{ return JSON.parse(t.slice(a,b+1)); }catch(e){ return null; } }
+function parseDate(s){ const m=/^\s*(\d{1,2})\s*[-\/.]\s*(\d{1,2})\s*[-\/.]\s*(\d{2,4})\s*$/.exec(String(s||'')); if(!m)return null; let y=+m[3]; if(y<100)y+=2000; return y+'-'+String(+m[2]).padStart(2,'0')+'-'+String(+m[1]).padStart(2,'0'); }
+function addDays(iso,n){ const d=new Date(iso+'T00:00:00Z'); d.setUTCDate(d.getUTCDate()+n); return d.toISOString().slice(0,10); }
+const num=v=>typeof v==='number'&&isFinite(v);
+function evalCols(cols){
+  const out=[]; let prevC=null;
+  const sorted=[...cols].sort((a,b)=>(parseDate(a.date)||'').localeCompare(parseDate(b.date)||''));
+  sorted.forEach(c=>{
+    const o={col:c,issues:[],key:null,st:'bad',rec:null}; out.push(o);
+    const dt=parseDate(c.date); if(!dt){ o.issues.push('தேதி படிக்க முடியவில்லை'); return; }
+    o.key=addDays(dt,-1);
+    if(!DATES.includes(o.key)){ o.issues.push('தேதி 2026 அட்டவணைக்கு வெளியே'); return; }
+    ['c','c1','c2','c3','c4','c5','kvah'].forEach(n=>{ if(!num(c[n]))o.issues.push(n.toUpperCase()+' படிக்க முடியவில்லை'); });
+    const md=Array.isArray(c.md)?c.md.filter(num):[]; if(!md.length)o.issues.push('MD படிக்க முடியவில்லை');
+    if(!o.issues.length){
+      if(Math.abs(c.c3)>0.01)o.issues.push('C3 பூஜ்யமாக இல்லை');
+      const s1=c.c1+c.c2+c.c3+c.c4+c.c5; o.gap=(c.c-s1)*MULT; o.warn=Math.abs(o.gap)>40; if(Math.abs(s1-c.c)>0.1)o.issues.push(`C1..C5 கூட்டு ${s1.toFixed(2)} ≠ மொத்தம் ${c.c}`);
+      const s2=c.k1+c.k2+c.k3+c.k4+c.k5; if(['k1','k2','k3','k4','k5'].every(n=>num(c[n]))&&Math.abs(s2-c.kvah)>0.1)o.issues.push(`KVAH Slot கூட்டு ${s2.toFixed(2)} ≠ மொத்தம் ${c.kvah}`);
+      if(c.kvah<c.c-0.1)o.issues.push('KVAH குறைவு (kWhr-ஐ விட)');
+      if(prevC!=null&&c.c<prevC-0.011)o.issues.push('முந்தைய நெடுவரிசையை விட kWhr குறைவு');
+    }
+    if(num(c.c))prevC=c.c;
+    if(o.issues.length)return;
+    o.rec={c:c.c,h:c.kvah,m:Math.max(...md),s:[c.c1,c.c2,c.c3,c.c4,c.c5]};
+    const st=norm(eff(o.key));
+    if(done(st)&&!st.x){ const same=Math.abs(st.c-o.rec.c)<=0.011&&Math.abs(st.h-o.rec.h)<=0.011&&Math.abs(st.m-o.rec.m)<=0.0015&&st.s.every((v,i)=>Math.abs(v-o.rec.s[i])<=0.011); o.st=same?'same':'mismatch'; }
+    else if(done(st)&&st.x){ o.st='same'; }
+    else { const p=prevOf(o.key); if(o.rec.c<p.c-0.011||o.rec.h<p.h-0.011||o.rec.s.some((v,i)=>v<p.s[i]-0.011))o.issues.push('முந்தைய நாள் ரீடிங்கை விடக் குறைவு'); else o.st='new'; if(o.issues.length)o.st='bad'; }
+  });
+  return out;
+}
+function lastDone(){ for(let i=DATES.length-1;i>=0;i--){ const r=norm(eff(DATES[i])); if(done(r)){ const f=r.x&&done(r.x.f)?r.x.f:r; return {d:DATES[i],c:f.c,h:f.h,s:f.s}; } } return null; }
+
+/* ---------- reports: PDF / Excel / Print ---------- */
+(()=>{ const n=new Date(); $('r_year').innerHTML=Array.from({length:NYR},(_,i)=>'<option>'+(Y0+i)+'</option>').join('');
+  $('r_year').value=Math.max(Y0,n.getFullYear()); repMonths(); })();
+const rn=x=>x==null||isNaN(x)?'':Math.round(x*100)/100;
+function repMonths(){
+  const y=(+$('r_year').value||Y0)-Y0, sel=$('r_month'), first=!sel.options.length, last=Math.max(0,Math.min(11,CURMI-y*12)), v=first?last:Math.min(+sel.value,last);
+  sel.innerHTML=EMN.slice(0,last+1).map((m,i)=>'<option value="'+i+'">'+m+'</option>').join(''); sel.value=v;
+}
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&todayStr()!==TODAY&&document.body.dataset.tab==='home')location.reload(); });
+function repData(){
+  const type=$('r_type').value, y=+$('r_year').value, m=+$('r_month').value, yo=(y-Y0)*12;
+  const keys=mo=>[...calc.keys()].filter(k=>mi(k)===mo&&!k.endsWith('x'));
+  const R={company:profile.name||'PMP Textile',head:[],rows:[]};
+  if(type==='day'){
