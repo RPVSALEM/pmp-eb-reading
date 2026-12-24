@@ -1,0 +1,115 @@
+  const cmp=v=>{v=Number(v)||0; return v>=1e5?(v/1e5).toFixed(2)+' L':fmt(v,0);};
+  const ICON=['❄️','💝','🌸','☀️','🌞','🌧️','🌦️','🌻','🍂','🪔','🌫️','🎄'];
+  let t=''; for(let m=0;m<12&&Y*12+m<=CURMI;m++){ const x=ry[m]; t+=`<button type="button" data-m="${m}" class="${x?'':'off'} ${SS.m===m?'on':''}"><span class="i">${ICON[m]}</span><b>${['ஜன','பிப்','மார்','ஏப்','மே','ஜூன்','ஜூலை','ஆக','செப்','அக்','நவ','டிச'][m]}</b><small>${x?cmp(x.E):'–'}</small></button>`; }
+  const ty=R.reduce((a,x)=>a+x.E,0);
+  t+=`<button type="button" data-m="T" class="tot ${SS.m==='T'?'on':''}"><span class="i">📊</span><b>வருடத்தின் மொத்தம்</b><small>${R.length?cmp(ty)+' Units':'–'}</small></button>`;
+  $('smt').innerHTML=t;
+  $('smt').querySelectorAll('button').forEach(b=>b.onclick=()=>{SS.m=b.dataset.m==='T'?'T':+b.dataset.m; buildSummary();});
+  let d='';
+  const card=(l,v,c)=>`<div><span>${l}</span><b${c?` class="${c}"`:''}>${v}</b></div>`;
+  let x=null,title='';
+  if(SS.m==='T'){ if(R.length){ const q=k=>R.reduce((a,z)=>a+z[k],0), ai=[0,1,2,3,4].map(i=>R.reduce((a,z)=>a+z.AI[i],0));
+      x={days:q('days'),E:q('E'),J:q('J'),PF:q('J')?q('E')/q('J'):null,MD:Math.max(...R.map(z=>z.MD)),AI:ai,AN:q('AN'),AO:q('AO'),open:R[0].open,close:R[R.length-1].close,oc:R[0].oc,cc:R[R.length-1].cc}; } title=(Y0+Y)+' – வருடத்தின் மொத்தம்'; }
+  else { x=ry[SS.m]||null; title=MN[SS.m]+' '+(Y0+Y); }
+  if(!x){ d=`<div class="sdt">${title}</div><p class="note">இந்தக் காலத்துக்கு ரீடிங் இல்லை.</p>`; }
+  else {
+    const over=sanMD()&&x.MD>sanMD();
+    const row=(l,v,c)=>`<p><span>${l}</span><b${c?` class="${c}"`:''}>${v}</b></p>`;
+    d=`<div class="sdt">${title}</div>`+
+      `<div class="sl"><h4>பொது</h4>`+row('நாட்கள்',x.days)+row('Units',fmt(x.E))+row('KVAH',fmt(x.J))+row('Power Factor',x.PF==null?'–':fmt(x.PF,3))+row('Max MD',fmt(x.MD)+' KVA'+(sanMD()?` (${Math.round(x.MD/sanMD()*100)}%)`:''),over?'over':'')+`</div>`+
+      `<div class="sl"><h4>துணை மீட்டர் Units</h4>`+[0,1,3,4].map(i=>row('C'+(i+1),fmt(x.AI[i]))).join('')+row('மொத்தம் (C1+C2+C4+C5)',fmt(x.AN))+row('வேறுபாடு (Main − Total)',fmt(Math.round(x.AO)||0))+`</div>`+
+      `<div class="sl"><h4>Slot வாரியாக</h4>`+row('Peak (C1+C2)',fmt(sI(x.AI,PK)))+row('Normal',fmt(sI(x.AI,NM)))+row('Night',fmt(sI(x.AI,NI)))+`</div>`;
+    if(SS.m==='T'){ d+=`<div class="sdt" style="font-size:.95rem">மாதவாரி Units</div><div class="tw"><table class="sum"><thead><tr><th>மாதம்</th><th>நாட்கள்</th><th>Units</th><th>KVAH</th><th>PF</th></tr></thead><tbody>`+R.map(z=>`<tr><td class="l">${MN[z.mo%12]}</td><td>${z.days}</td><td class="g">${fmt(z.E)}</td><td class="g">${fmt(z.J)}</td><td class="g">${z.PF==null?'–':fmt(z.PF,3)}</td></tr>`).join('')+`</tbody></table></div>`; }
+  }
+  $('sdet').innerHTML=d;
+}
+
+/* ---------- bill (EB method, as in the Nov 2026 HT bill) ---------- */
+const DEF={ind:7.5,peak:1.875,night:0.375,dem:608,min:90,tax:5,rent:4090,sgt:0.1,levy:1216,ps:'1,2',ns:'5'};
+const RT=k=>{const v=profile['r_'+k]; return v!=null&&v!==''?v:DEF[k];};
+const slotIdx=t=>String(t).split(/[,\s]+/).map(x=>parseInt(x)-1).filter(i=>i>=0&&i<5);
+const r2=x=>Math.round(x*100)/100;
+const OAL=["C001 AMR Meter Reading Charges", "C002 O&M Charges", "C003 Transmission Charges", "C004 System Operation Charges", "C005 RKvah Penalty", "C006 Import Energy Charges", "C007 Scheduling Charges", "C008 Other Charges", "C010 DSM Charges", "WHLC Wheeling Charges"];
+/* ---------- rate history: a changed rate applies from its month only; earlier bills keep the old rate ---------- */
+const RKEYS=['ind','peak','night','dem','min','tax','rent','sgt','levy','ps','ns'];
+const isTxt=k=>k==='ps'||k==='ns';
+function ratesFor(mo){
+  const h=profile.rh; let e=null;
+  if(h&&h.length){ const key=bk(mo); h.forEach(x=>{ if(x.from<=key)e=x; }); e=e||h[0]; }
+  const R={}; RKEYS.forEach(k=>{ const x=e?e.r[k]:RT(k); R[k]=isTxt(k)?x:+x; }); R.sm=e?e.sm:profile.sm; return R;
+}
+function askMonth(){
+  return new Promise(done=>{
+    const d=document.createElement('div'); d.className='rpop';
+    let o=''; for(let m=CURMI;m>=0;m--)o+=`<option value="${m}">01/${String(m%12+1).padStart(2,'0')}/${Y0+Math.floor(m/12)} (${MN[m%12]}) முதல்</option>`;
+    d.innerHTML=`<div><h2>பில் விகிதம் மாற்றம்</h2><p>இந்தப் புதிய விகிதம் எந்தத் தேதியிலிருந்து?</p><select id="rp_m">${o}</select><p class="note">பில் மாதக் கணக்கு என்பதால் மாதத்தின் 1-ஆம் தேதியிலிருந்து எடுக்கப்படும். அதற்கு முந்தைய மாதங்களின் பில் மாறாது.</p><button class="btn" id="rp_ok">சேமி</button><button class="btn sec" id="rp_no">ரத்து</button></div>`;
+    document.body.appendChild(d);
+    d.querySelector('#rp_ok').onclick=()=>{ const v=bk(+d.querySelector('#rp_m').value); d.remove(); done(v); };
+    d.querySelector('#rp_no').onclick=()=>{ d.remove(); done(null); };
+  });
+}
+function computeBill(o){
+  const R=o.rates, g=o.gross, sol=o.solar;
+  const used=g.map((v,i)=>Math.min(v,Math.max(0,sol[i]||0)));
+  const net=g.map((v,i)=>v-used[i]);
+  const sum=(a,idx)=>idx.reduce((t,i)=>t+a[i],0);
+  const netTot=net.reduce((a,b)=>a+b,0), peakNet=sum(net,slotIdx(R.ps)), nightNet=sum(net,slotIdx(R.ns)), usedTot=used.reduce((a,b)=>a+b,0);
+  const uInd=Math.round(netTot), uPk=Math.round(peakNet), uNi=Math.round(nightNet);
+  const e1=r2(uInd*R.ind), e2=r2(uPk*R.peak), e3=r2(uNi*R.night), eTot=r2(e1+e2-e3);
+  const san=o.san||0, rec=o.recMD;
+  const billedMD=san?Math.max(rec,san*R.min/100):rec;
+  const levyUnits=san&&rec>san?rec-san:0, levy=r2(levyUnits*R.levy);
+  const dem=r2((billedMD-levyUnits)*R.dem), de=r2(eTot+dem);
+  const rent=+R.rent||0;
+  const etaxBase=netTot*R.ind+peakNet*R.peak+rec*R.dem, etax=r2(etaxBase*R.tax/100);
+  const raw=de+levy+rent+etax, assess=Math.round(raw), rounding=r2(assess-raw);
+  const sgt=Math.round(usedTot*R.sgt), oa=+o.oa||0, net_=assess+oa+sgt;
+  return {used,net,netTot,peakNet,nightNet,usedTot,uInd,uPk,uNi,e1,e2,e3,eTot,billedMD,rec,dem,de,levyUnits,levy,rent,etaxBase,etax,rounding,assess,oa,sgt,net:net_,netSlots:net};
+}
+const MNY=Array.from({length:12*NYR},(_,i)=>MN[i%12]+(i>=12?' '+(Y0+Math.floor(i/12)):''));
+const fm=x=>Number(x).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
+function initYM(p,onch){ const ys=$('y'+p+'sel'), ms=$(p+'sel');
+  ys.innerHTML=Array.from({length:NYR},(_,i)=>`<option value="${i}">${Y0+i}</option>`).join('');
+  const fill=m=>{ const y=+ys.value; const last=Math.max(0,Math.min(11,CURMI-y*12)); ms.innerHTML=MN.slice(0,last+1).map((n,i)=>`<option value="${y*12+i}">${n}</option>`).join(''); ms.value=y*12+Math.min(m,last); };
+  ys.onchange=()=>{ fill(+ms.value%12); onch(); };
+  ms.onchange=onch;
+  return idx=>{ idx=Math.min(idx,CURMI); ys.value=Math.floor(idx/12); fill(idx%12); };
+}
+const setB=initYM('b',()=>fillBill(true));
+const bkey=()=>bk(+$('bsel').value);
+function defaultBillMonth(){ const ks=[...calc.keys()]; if(!ks.length)return 0; const l=ks[ks.length-1].slice(0,10); const mo=mi(l); const dim=new Date(Y0,mo+1,0).getDate(); return (+l.slice(8)<dim&&mo>0)?mo-1:mo; }
+let bsInit=false;
+function fillBill(force){
+  if(!bsInit&&calc.size){ setB(defaultBillMonth()); bsInit=true; }
+  const b=bills[bkey()]||{}; const set=(id,v)=>{const e=$(id); if(force||document.activeElement!==e)e.value=v??'';};
+  for(let i=0;i<5;i++){set('b_s'+i,(b.solar||[])[i]); set('b_g'+i,(b.g||[])[i]);} OAL.forEach((_,i)=>set('b_oa'+i,(b.oa||[])[i])); set('b_md',b.md); set('b_sr',b.sr); set('b_com',b.com); set('b_act',b.act);
+  buildBill();
+}
+function solarCalc(B,o,sr,com){
+  if(!sr||!B.usedTot)return null;
+  const E=computeBill({gross:o.gross,solar:[0,0,0,0,0],recMD:o.recMD,san:o.rates.sm,oa:0,rates:o.rates});
+  const vendor=B.usedTot*sr-B.oa-B.sgt, comm=Math.round(B.usedTot*(com||0)), total=Math.round(B.net+vendor+comm), units=o.gross.reduce((a,b)=>a+b,0);
+  return {ebOnly:E.net,total,save:E.net-total,vendor,comm,pu0:E.net/units,pu1:total/units};
+}
+function buildBill(){
+  const mo=+$('bsel').value, ks=[...calc.keys()].filter(k=>mi(k)===mo);
+  if(!ks.length){ $('bslot').innerHTML=''; $('bbig').innerHTML=''; $('bsol').innerHTML=''; $('bt').innerHTML=''; $('bpart').textContent='இந்த மாதத்துக்கு ரீடிங் இல்லை'; return; }
+  const last=calc.get(ks[ks.length-1]); const days=ks.filter(k=>!k.endsWith('x')).length, dim=new Date(Y0,mo+1,0).getDate();
+  $('bpart').textContent=days<dim?`மாதம் முடியவில்லை: ${days}/${dim} நாட்கள் மட்டும் – தொகை இறுதி அல்ல`:'';
+  const v=id=>{const x=$(id).value;return x===''?null:parseFloat(x);};
+  const solar=[0,1,2,3,4].map(i=>v('b_s'+i)||0);
+  const R=ratesFor(mo);
+  const sheetMD=Math.max(...ks.map(k=>calc.get(k).N)); const recMD=v('b_md')!=null?v('b_md'):sheetMD; const gross=last.AI.map((x,i)=>v('b_g'+i)!=null?v('b_g'+i):x); const oaV=OAL.map((_,i)=>v('b_oa'+i)||0); const oaTot=oaV.reduce((a,b)=>a+b,0); $('b_oat').textContent=fm(oaTot);
+  const B=computeBill({gross,solar,recMD,san:R.sm,oa:oaTot,rates:R});
+  const pk=slotIdx(R.ps), ni=slotIdx(R.ns);
+  let h='<thead><tr><th>Slot</th><th>வகை</th><th>ஷீட் Gross</th><th>பில் Gross</th><th>Solar கழிவு</th><th>Net units</th></tr></thead><tbody>';
+  for(let i=0;i<5;i++)if(i!==2)h+=`<tr><td class="l">C${i+1}</td><td class="l">${pk.includes(i)?'Peak':ni.includes(i)?'Night':'Normal'}</td><td class="g num">${fm(last.AI[i])}</td><td class="g num">${fm(gross[i])}</td><td class="g num">${fm(B.used[i])}</td><td class="g num">${fm(B.netSlots[i])}</td></tr>`;
+  h+=`<tr class="tot"><td class="l" colspan="2">மொத்தம்</td><td class="g num">${fm(last.AI.reduce((a,b)=>a+b,0))}</td><td class="g num">${fm(gross.reduce((a,b)=>a+b,0))}</td><td class="g num">${fm(B.usedTot)}</td><td class="g num">${fm(B.netTot)}</td></tr></tbody>`;
+  $('bslot').innerHTML=h;
+  $('bbig').innerHTML=`Net Amount Payable<b>₹ ${fm(B.net)}</b>`;
+  const S=solarCalc(B,{gross,recMD,rates:R},v('b_sr'),v('b_com')), rs=x=>'₹ '+Math.round(x).toLocaleString('en-IN'), line=(l,a)=>`<tr><td class="l">${l}</td><td class="num">${a}</td></tr>`;
+  $('bsol').innerHTML='<h2>Solar Savings</h2>'+(!S?'<p class="note">Enter Solar units and Solar Rate above.</p>':
+    `<div class="solbig">Savings by Solar<b>${rs(S.save)}</b></div><div class="solbig">Savings per Unit<b>₹ ${(S.pu0-S.pu1).toFixed(2)}</b></div><div class="tw"><table class="sum"><tbody>`+line('EB only (without Solar)',rs(S.ebOnly))+line('Total with Solar',rs(S.total))+line('Cost per unit: EB only',S.pu0.toFixed(2))+line('Cost per unit: with Solar',S.pu1.toFixed(2))+line('Savings per unit',(S.pu0-S.pu1).toFixed(2))+line('Pay to EB',rs(B.net))+line('Pay to Solar company',rs(S.vendor))+line('Commission',rs(S.comm))+'</tbody></table></div>');
+  const row=(n,l,c,a,cls)=>`<tr class="${cls||''}"><td class="l">${n}</td><td class="l">${l}</td><td class="num">${c??''}</td><td class="num">${a==null?'':fm(a)}</td></tr>`;
+  let t='<thead><tr><th>#</th><th>விவரம்</th><th>Units / KVA</th><th>தொகை (₹)</th></tr></thead><tbody>';
+  t+=row(1,`Industrial Consumption @ ₹${R.ind}`,fm(B.uInd),B.e1)+row(2,`Peak Hour Consumption @ ₹${R.peak}`,fm(B.uPk),B.e2)+row(3,`Night Hour Consumption (5% Rebate) @ ₹${R.night} (−)`,fm(B.uNi),-B.e3)
