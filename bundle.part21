@@ -1,0 +1,28 @@
+  $('im_btn').onclick=()=>{ if(roleOf()!=='admin'){ deny('தலைமை மட்டும்'); return; } try{ const r=JSON.parse($('ex_txt').value); const keys=['e:'];  Object.keys(r.edits||{}).forEach(k=>{edits[k]=r.edits[k];tm['e:'+k]=Date.now();}); if(r.profile){profile=r.profile;tm['p:p']=Date.now();} Object.keys(r.bills||{}).forEach(k=>{bills[k]=r.bills[k];tm['b:'+k]=Date.now();}); persist(); applyProfile(); scheduleSync(); }catch(e){ alert('JSON சரியில்லை'); } };
+  checkPending(); if(cfg.drive)driveSync();
+}
+window.__resume=()=>{ if(!NATIVE)return; checkPending(); if(cfg.drive)driveSync(); };
+
+/* ---------- orchestration ---------- */
+function refreshAll(rebuild){
+  calc=compute();
+  if(!curDate){ const done_=[...calc.keys()]; const last=done_.length?done_[done_.length-1].slice(0,10):'2026-01-01'; const i=Math.min(DATES.indexOf(last)+1,DATES.length-1); setDate(DATES[i]); }
+  else if(rebuild && !$('entry').hidden && !FIELDS.some(f=>document.activeElement===$('f_'+f))) fillForm();
+  else previewEntry();
+  if(!$('month').hidden){ const want=[...calc.keys()].filter(k=>k.endsWith('x')&&mi(k)===+$('msel').value).length;
+    if(!$('mt').firstChild||($('mt').querySelectorAll('tr[data-x]').length!==want&&!$('mt').contains(document.activeElement))) buildMonth(); fillMonthValues(); }
+  if(!$('sum').hidden) buildSummary();
+  if(!$('bill').hidden) buildBill();
+  updateHome();
+}
+const setM=initYM('m',buildMonth);
+setM(Math.max(0,Math.min(12*NYR-1,(new Date().getFullYear()-Y0)*12+new Date().getMonth())));
+document.querySelector('[data-tab="month"]').addEventListener('click',()=>{buildMonth();});
+(async()=>{
+  if(NATIVE){ $('navset').hidden=false; await nativeInit(); return; }
+  try{ seed=await (await fetch('data.json')).json(); }catch(e){ $('status').textContent='data.json ஏற்ற முடியவில்லை'; }
+  refreshAll(true);
+  initStore();
+})();
+</script>
+@@@END@@@
