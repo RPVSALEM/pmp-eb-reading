@@ -1,135 +1,82 @@
-  if(bad.length){ m.textContent='தவறான ரீடிங் – சேமிக்கப்படவில்லை: '+bad.join('; ')+'. சரியான ரீடிங்கை உள்ளிடவும்.'; m.className='msg err'; alert('தவறான ரீடிங்!\n'+bad.join('\n')+'\n\nசேமிக்கப்படவில்லை. சரியான ரீடிங்கை உள்ளிட்டு மீண்டும் சேமிக்கவும்.'); return; }
-  const okSave=await saveRec(curDate,r);
-  m.textContent='சேமிக்கப்பட்டது'+(warn.length?' – கவனம்: '+warn.join(', '):'');
-  m.className='msg'+(warn.length?' err':'');
-  if(okSave){ const i=DATES.indexOf(curDate); if(i>=0&&i<DATES.length-1&&!done(norm(eff(DATES[i+1])))){ const t=m.textContent,c=m.className; setDate(DATES[i+1]); m.textContent=t; m.className=c; } }
-};
+1kzlUltZJjH7As1H9jzchW0W3z3g0mLI/wC+s1vHCYq1pSWu+gRy+3U+brLw/rc1+bWeSNQy8XNv+9XHGRx3NdDp+jeIfDeqabJb6XrF9BDH5ccq27sWBOWXjp1r3V9Jv5ECHxHqkaj+G3SGEfkqUyTwrHeKBea34hnA7f2gyD/xwCtngqk9JtW7WNVg13MPSItX1GwuZ/srrdW8oSbTvKJlgG3duckjGR0FX30DXJIVc6XOsRAbLugGD35bjrUtv4F8OWbSlLe7czHMpkvZm8w/7Xzc/jVmLwn4ejj8uPSLbZ/dJYj9TXA+G8O3e7+R1RpJGT/wj90AGeWwQD+/fQjH/j1bNveW+lW32i41fT3uVU/uYJzNJMMDCnbkE+hq1aaVpliAtvptnCB0CQqP6VomXC4VVX6DFdeGyilQlzwbv6mqtEfb3FrKiSLPwwDYKnIz2NWlmtx/y1Y/RTVFJCe1I0wr01Fg5IvNPG2QnmH64FQnd2jyf94VXEw96es2Dw2KORvqLnLI+0hflZUP0JqjeQ6tKp8u8swf9u3J/wDZqsreMODtahr1M/MpH05p8thcxw/iTwLrPieylsbzWrCO1kZWKw6cobKnIO7Oaybz4RatdWFtZz6ppGow2q7YRdWjxui+gdGz+denfaojz8wH0qVLiBuBJ+hqkltYzlCL3PE7X4Q65omoC9tLGwmZAQqpfOAMjqNwzn8aj8TeGfGeqNG00er2oSNY2W2eOZXx3J4JNe5M8O3hj/3yaquobkZI65xisJ4alKXPKKuQqMUrLY+eYNI8VaSVjWW4kjXol1YsMfiK1IdR1+IgzWNq0Y++wZ0IH0Nem61440vSHMEUkuoXh4WC2bPPu3b8Mmq2m+GdV8VXiap4qbyLVeYdOjOMj/a9B9eT7V5mMw+Fl9lOX9djx8bjKdO9Og+af4L1Zl/D7wvNrGojxBqUISxhbMEZH/HxIOh91H6mvVPOLEknk8mq7MiokcaLHGgCoijCqB0AFN8zFc0WoLljseTTXJfW7erfdmv4sgjjvbSdECyS5V2H8QHTNU4XZOVYiiiuzFaYiVjqxOld2OI+JuhabptjHqlnZxW93Icu8YwGPuv3f0rnfDOqXDw5YW5J7/Z48/8AoNFFd2GV0dFCpJOyZtyaze2/MLxRn1WFB/SqF54w12NcJqMij/ZVR/SiiuuSO51Z23ZWt/Eus3RxLqd2w9pCP5VcQedHulZ5GJ5LuTn86KKkKdWdviY4WlsOfs0BPqY1P9KfDO0B/dpCnPaFP8KKKye5Lqz7ssHVbtTgOg/7ZL/hVuLVLtk5kX/vhf8ACiitIo1p1JdyJ72ckneP++R/hSx3s5Xlx/3yP8KKKo255dxj3s4/iX/vgf4UsV5Mx5Yf98j/AAoopFqT7l2KZz12/wDfIqfz3C8Ef98iiigFJ9ysZ5N3Uf8AfIqWOdwOo/75FFFAcz7jjcSeo/75FH2mUD7w/wC+RRRQiXJ9yM3cwzh//HRUDXk4/jH/AHyKKKuxLnK24i39wB98f98j/Cj+0Lnb98f98j/CiinYyc5dyE6ldZ/1g/74X/CkbUbrb/rB/wB8j/CiiiwKcu4Jqd3j/Wj/AL4X/CkGrXqnibH/AABf8KKKloiVSXco3viHU4w2y6Ix/sL/AIVzB13U9Y1VbO9vp5Lc9Yw2wf8AjuKKK5cW2qbsfP5nXqctuZ/eelaVoOmaRbxyWNlDDIyjMgGW/M81qoTjrRRXzq3M4JJJICTSZooqmX1P/9k="><div class="hu"><div class="hpill"><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h6l-1 8 11-13h-7z"/></svg><span id="hm_label">Today’s Units</span></div><div class="hbig"><b id="hm_meter">–</b><small>Units</small></div></div><svg class="hleaf" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3C9 3 4 9 5 17l-3 4 1.5 1L7 18c9 2 15-4 14-15zM7 16c2-5 6-8 10-9-4 3-7 6-10 9z"/></svg></div>
+  <div class="hcards">
+    <div class="hc c1"><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18a9.500 9.500 0 1 1 18 0" fill="none" stroke="#1565d8" stroke-width="3" stroke-dasharray="4.200 .8"/><path d="M12 16l6-7" stroke="#1565d8" stroke-width="2.200"/><circle cx="12" cy="16" r="2.500" fill="#1565d8"/></svg><span>Current MD</span><b id="hm_md">–</b><em>KVA</em></div>
+    <div class="hc c2"><svg class="" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#14912f"/><path d="M4 12h4l2-5 4 10 2-5h4" fill="none" stroke="#fff" stroke-width="1.800"/></svg><span>Power Factor</span><b id="hm_pf">–</b><em>PF</em></div>
+    <div class="hc c3"><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h6l-1 8 11-13h-7z" fill="#f6a314"/></svg><span>This Month Units</span><b id="hm_month">–</b><em>Units</em></div>
+  </div>
+  <div class="hbill"><svg class="" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="1" width="18" height="22" rx="2" fill="#11641f"/><path d="M6 4h12v4H6zM6 11h3v2.500H6zm4.500 0h3v2.500h-3zM15 11h3v2.500h-3zM6 15h3v2.500H6zm4.500 0h3v2.500h-3zM15 15h3v6h-3zM6 19h3v2H6zm4.500 0h3v2h-3z" fill="#fff"/></svg><span id="hm_blabel">This Month Estimated Bill</span><b>₹<span id="hm_bill">–</span></b></div>
+  <div class="qa"><h2>★ <span>Quick Access</span></h2><div class="qg">
+    <button class="qt" data-go="entry" ><svg class="" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#14912f"/><path d="M12 6v12M6 12h12" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg><span>New Reading</span></button><button class="qt" data-go="month" ><svg class="" viewBox="0 0 24 24" aria-hidden="true"><g fill="#12306b"><path d="M5 1h3v3h8V1h3v3h3v19H2V4h3zm-1 8v12h16V9z"/><path d="M6 11h3v3H6zm4.500 0h3v3h-3zM15 11h3v3h-3zM6 16h3v3H6zm4.500 0h3v3h-3zM15 16h3v3h-3z"/></g></svg><span>Monthly Table</span></button><button class="qt" data-go="bill" ><svg class="" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="1" width="18" height="22" rx="2" fill="#12306b"/><path d="M6 4h12v4H6zM6 11h3v2.500H6zm4.500 0h3v2.500h-3zM15 11h3v2.500h-3zM6 15h3v2.500H6zm4.500 0h3v2.500h-3zM15 15h3v6h-3zM6 19h3v2H6zm4.500 0h3v2h-3z" fill="#fff"/></svg><span>Bill Calculation</span></button>
+    <button class="qt" data-go="sum" ><svg class="" viewBox="0 0 24 24" aria-hidden="true"><g fill="#14912f"><path d="M3 16h4v7H3zm7-4h4v11h-4zm7-4h4v15h-4z"/></g><path d="M3 11C9 10 14 7 18 3" stroke="#14912f" stroke-width="2.200" fill="none"/><path d="M14 1h7v7z" fill="#14912f"/></svg><span>Analysis</span></button><button class="qt" id="hm_rep" data-go="rep" ><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 1h11l6 6v16H4z" fill="#e32222"/><path d="M15 1v6h6z" fill="#ffb3b3"/><text x="12.500" y="19" font-size="7" font-weight="800" text-anchor="middle" fill="#fff" font-family="sans-serif">PDF</text></svg><span>Reports</span></button><button class="qt" id="hm_sync" ><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="M19.400 10A7.500 7.500 0 0 0 5.400 8 6 6 0 0 0 6 20h13a5 5 0 0 0 .4-10z" fill="#1565d8"/><path d="M12 9l-4 4.500h2.600V18h2.800v-4.500H16z" fill="#fff"/></svg><span>Cloud Sync</span></button>
+  </div></div>
+  <div class="hfoot"><svg class="clk" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#11641f"/><path d="M12 6v6l4 3" stroke="#fff" stroke-width="2.200" fill="none"/></svg><span>Last Updated : <span id="hm_upd">–</span></span><div><b>PMP Energy</b><small>Save Energy... Save Tomorrow...</small></div><svg class="fleaf" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3C9 3 4 9 5 17l-3 4 1.5 1L7 18c9 2 15-4 14-15zM7 16c2-5 6-8 10-9-4 3-7 6-10 9z"/></svg></div>
+  <div id="hm_pop" hidden><div><p id="hm_msg"></p><button class="btn" id="hm_ok">OK</button></div></div>
+</section>
 
-/* ---------- month table ---------- */
-const MH=[['d','தேதி'],['B','Initial','g'],['C','Final','w','c'],['D','Diff','g'],['E','Consumption','g'],['F','Up to date','g'],
- ['G','Initial','g'],['H','Final','w','h'],['I','Diff','g'],['J','Consumption','g'],['K','Up to date','g'],['L','PF','g'],['M','MD','w','m'],['N','MD×Mult','g']];
-function renderMonthView(mo){
-  const ks=[...calc.keys()].filter(k=>!k.endsWith('x')&&mi(k)===mo);
-  let t='<thead><tr><th>தேதி</th><th>Units</th><th>KVARH</th><th>C1</th><th>C2</th><th>C4</th><th>C5</th><th>PF</th><th>Diff</th></tr></thead><tbody>';
-  ks.forEach(k=>{ const c=calc.get(k); const tot=c.AD.reduce((a,b)=>a+b,0);
-    t+='<tr><td class="l">'+k.slice(8,10)+'-'+k.slice(5,7)+'</td><td class="g">'+fmt(c.E,0)+'</td><td class="g">'+fmt(c.J,0)+'</td>'+[0,1,3,4].map(i=>'<td class="g">'+fmt(c.AD[i],0)+'</td>').join('')+'<td class="g">'+(c.L==null?'–':fmt(c.L,3))+'</td><td class="g">'+fmt(Math.round(c.E-tot)||0,0)+'</td></tr>'; });
-  $('mtv').innerHTML=t+'</tbody>';
-}
-function buildMonth(){
-  const mo=+$('msel').value, dates=DATES.filter(d=>mi(d)===mo);
-  renderMonthView(mo);
-  let h='<thead><tr><th class="d grp" rowspan="2">தேதி</th><th class="grp" colspan="5">kWh</th><th class="grp" colspan="9">kVAh</th>'
-   +['Initial','Final','Diff','Consumption','Up to date'].map((t,i)=>`<th class="grp ${t==='Final'?'':'g'}" colspan="4">${t} (C1,C2,C4,C5)</th>`).join('')+'<th class="grp g" colspan="2">Total</th></tr><tr>';
-  const sub=(t,g)=>`<th class="sub ${g?'g':''}">${t}</th>`;
-  h+=['Initial','Final','Diff','Consumption','Up to date'].map((t,i)=>sub(t,t!=='Final')).join('');
-  h+=['Initial','Final','Diff','Consumption','Up to date','PF','MD','MD×Mult'].map(t=>sub(t,!['Final','MD'].includes(t))).join('')+'<th class="sub"></th>'.slice(0,0);
-  // fix header counts: kVAh block has 8 columns
-  h=h.replace('colspan="9">kVAh','colspan="8">kVAh');
-  for(let g=0;g<5;g++)for(const i of [1,2,4,5])h+=sub('C'+i,g!==1);
-  h+=sub('Total (AN)',1)+sub('Main − Total (AO)',1)+'</tr></thead><tbody>';
-  for(const d of dates){
-    const rx=norm(eff(d)); const hasX=rx&&rx.x&&done(rx.x.f);
-    if(hasX) h+=rowHTML(d,true);
-    h+=rowHTML(d,false);
-  }
-  $('mt').innerHTML=h+'</tbody>';
-  bindMonth();
-}
-function rowHTML(d,x){
-    const k=x?d+'x':d, mo=mi(d); let h='';
-    const gc=(d_,kk)=>`<td class="g" data-k="${kk}"></td>`;
-    const inCell=(d_,f)=>x?`<td class="in st" data-sk="${f}"></td>`:`<td class="in"><input type="number" step="any" inputmode="decimal" data-f="${f}"></td>`;
-    h+=`<tr data-d="${d}" data-key="${k}"${x?' data-x="1"':''}><td class="d">${d.slice(8)}-${d.slice(5,7)}${x?' <span class="badge">கூடுதல்</span>':''}</td>`
-    +['B','C','D','E','F'].map(k=>k==='C'?inCell(d,'c'):gc(d,k)).join('')
-    +['G','H','I','J','K','L','M','N'].map(k=>k==='H'?inCell(d,'h'):k==='M'?inCell(d,'m'):gc(d,k)).join('')
-    +[0,1,3,4].map(i=>gc(d,'O'+i)).join('')+[0,1,3,4].map(i=>inCell(d,'s'+i)).join('')
-    +[0,1,3,4].map(i=>gc(d,'Y'+i)).join('')+[0,1,3,4].map(i=>gc(d,'AD'+i)).join('')+[0,1,3,4].map(i=>gc(d,'AI'+i)).join('')
-    +gc(d,'AN')+gc(d,'AO')+'</tr>';
-    return h;
-}
-function bindMonth(){
-  $('mt').querySelectorAll('input').forEach(inp=>{
-    inp.onchange=()=>{ const tr=inp.closest('tr'),d=tr.dataset.d; const rec={c:null,h:null,m:null,s:[null,null,null,null,null]};
-      tr.querySelectorAll('input').forEach(i=>{const v=i.value===''?null:parseFloat(i.value); if(i.dataset.f[0]==='s')rec.s[+i.dataset.f[1]]=v; else rec[i.dataset.f]=v;});
-      rec.x=(norm(eff(d))||{}).x||undefined; if(!rec.x)delete rec.x;
-      if(rec.c==null&&rec.h==null&&rec.m==null&&rec.s.every(v=>v==null))saveRec(d,null); else saveRec(d,rec); };
-  });
-  fillMonthValues(true);
-}
-function fillMonthValues(setInputs){
-  const mo=+$('msel').value;
-  $('mt').querySelectorAll('tbody tr').forEach(tr=>{
-    const d=tr.dataset.d, isX=!!tr.dataset.x, c=calc.get(tr.dataset.key), r=isX&&c?c.r:norm(eff(d));
-    if(isX){ tr.querySelectorAll('td.st').forEach(td=>{const f=td.dataset.sk; td.style.padding='6px 8px'; td.textContent=c?fmt(f[0]==='s'?c.r.s[+f[1]]:c.r[f]):'';}); }
-    tr.classList.toggle('empty',!c);
-    if(setInputs||true) tr.querySelectorAll('input').forEach(i=>{ if(document.activeElement===i)return; const f=i.dataset.f; const v=r?(f[0]==='s'?r.s[+f[1]]:r[f]):null; i.value=v??''; });
-    const p=c?c.prev:prevOf(d);
-    const vals=c?{B:p.c,D:c.D,E:c.E,F:c.F,G:p.h,I:c.I,J:c.J,K:c.K,L:c.L==null?null:fmt(c.L,3),N:c.N,AN:c.AN,AO:c.AO}:{B:p.c,G:p.h};
-    for(let i=0;i<5;i++){vals['O'+i]=p.s[i]; if(c){vals['Y'+i]=c.Y[i];vals['AD'+i]=c.AD[i];vals['AI'+i]=c.AI[i];}}
-    tr.querySelectorAll('td.g').forEach(td=>{const v=vals[td.dataset.k]; td.textContent=typeof v==='string'?v:fmt(v); td.classList.toggle('neg',td.dataset.k==='AO'&&v!=null&&Math.abs(v)>0.5); td.classList.toggle('over',td.dataset.k==='N'&&!!sanMD()&&v>sanMD());});
-  });
-}
+<section id="prof" hidden>
+  <div id="profview" hidden></div>
+  <p class="note" id="plock" hidden style="font-weight:700"></p>
+  <div class="card" id="punlock" hidden><h2>உங்கள் PIN <span class="badge">திறக்க</span></h2>
+    <div class="grid w"><label>PIN<input type="password" inputmode="numeric" id="p_unlock_pin" autocomplete="off"></label></div>
+    <div class="row"><button class="btn" id="p_unlock_btn">திற</button><span class="msg err" id="p_unlock_msg"></span></div>
+  </div>
+  <div class="card"><h2>நிறுவனம் <span class="badge">Company</span></h2>
+    <div class="grid w">
+      <label>நிறுவனத்தின் பெயர்<input type="text" id="p_name" placeholder="எ.கா. ABC Industries Pvt Ltd"></label>
+      <label>EB சேவை இணைப்பு எண் (Service No.)<input type="text" id="p_cno"></label>
+      <label>Tariff<input type="text" id="p_tariff" placeholder="எ.கா. HT IA"></label>
+      <label>தொழிற்சாலை முகவரி<input type="text" id="p_addr"></label>
+      <label>நிர்வாக அலுவலக முகவரி<input type="text" id="p_addr2"></label>
+      <label>இமெயில்<input type="text" id="p_email" inputmode="email"></label>
+      <label>Supply Voltage<input type="text" id="p_volt" placeholder="எ.கா. 11 KV"></label>
+      <label>Meter Make<input type="text" id="p_meter"></label>
+      <label>EB Circle<input type="text" id="p_circle"></label>
+      <label>GSTIN<input type="text" id="p_gstin"></label>
+      <label>மொபைல் எண்<input type="text" id="p_mobile" inputmode="tel"></label>
+    </div></div>
+  <div class="card"><h2>அனுமதிக்கப்பட்ட அளவு <span class="badge">Sanction</span></h2>
+    <div class="grid w">
+      <label>Sanctioned Demand (KVA)<input type="number" step="any" inputmode="decimal" id="p_sd"></label>
+      <label>Sanctioned MD (KVA)<input type="number" step="any" inputmode="decimal" id="p_sm"></label>
+      <label>Multiplier (CT×PT) – தற்போது 2000<input type="number" step="any" inputmode="decimal" id="p_mult"></label>
+    </div>
+    <p class="note">MD × Multiplier மதிப்பு Sanctioned MD-ஐ மீறினால் மாத அட்டவணை, சுருக்கம், உள்ளீடு திரைகளில் சிவப்பில் காட்டும்.</p></div>
+  <div class="card"><h2>ஆண்டு தொடக்க ரீடிங் <span class="badge">1 ஜனவரி Initial</span></h2>
+    <div class="grid">
+      <label>kWhr<input type="number" step="any" inputmode="decimal" id="p_o_c"></label>
+      <label>KVAH<input type="number" step="any" inputmode="decimal" id="p_o_h"></label>
+      <label>C1<input type="number" step="any" inputmode="decimal" id="p_o_s0"></label>
+      <label>C2<input type="number" step="any" inputmode="decimal" id="p_o_s1"></label>
+      <label hidden>C3<input type="number" step="any" id="p_o_s2"></label>
+      <label>C4<input type="number" step="any" inputmode="decimal" id="p_o_s3"></label>
+      <label>C5<input type="number" step="any" inputmode="decimal" id="p_o_s4"></label>
+    </div>
+    <p class="note">இது ஜனவரி 1-இன் Initial ரீடிங். ஆண்டின் முதல் நாள் கணக்கு இதிலிருந்து தொடங்கும்.</p></div>
+  <div class="card"><h2>கட்டண விகிதங்கள் <span class="badge">பில்லிலிருந்து</span></h2>
+    <div class="grid w">
+      <label>Industrial ₹/unit<input type="number" step="any" id="q_ind"></label>
+      <label>Peak கூடுதல் ₹/unit<input type="number" step="any" id="q_peak"></label>
+      <label>Night rebate ₹/unit<input type="number" step="any" id="q_night"></label>
+      <label>Demand ₹/KVA<input type="number" step="any" id="q_dem"></label>
+      <label>Demand குறைந்தபட்சம் (% of sanction)<input type="number" step="any" id="q_min"></label>
+      <label>Electricity Tax %<input type="number" step="any" id="q_tax"></label>
+      <label>Meter Rent ₹<input type="number" step="any" id="q_rent"></label>
+      <label>Self Generation Tax ₹/solar unit<input type="number" step="any" id="q_sgt"></label>
+      <label>Sanction மீறல் ₹/KVA (இரட்டை விகிதம்)<input type="number" step="any" id="q_levy"></label>
+      <label>Peak Slot எண்கள்<input type="text" id="q_ps" placeholder="1,2"></label>
+      <label>Night Slot எண்<input type="text" id="q_ns" placeholder="5"></label>
+    </div>
+    <p class="note">நவம்பர் 2026 பில்லில் இருந்து எடுத்த மதிப்புகள் முன்பே நிரப்பப்பட்டுள்ளன (Peak = C1+C2, Normal = C4, Night = C5). இந்தப் பக்கத்தைத் தலைமை (Admin) மட்டுமே, திருத்தும் PIN மூலம் திறந்து மாற்றலாம்.</p></div>
+  <div class="row"><button class="btn" id="psave">சேமி</button><span class="msg" id="pmsg"></span></div>
+</section>
 
-/* ---------- summary ---------- */
-let SS={y:Math.max(0,Math.min(NYR-1,new Date().getFullYear()-Y0)),m:null};
-function buildSummary(){
-  const rows=MNY.map((n,mo)=>{
-    const ds=[...calc.keys()].filter(d=>mi(d)===mo);
-    const dayN=ds.filter(k=>!k.endsWith('x')).length; if(!ds.length)return null;
-    const first=calc.get(ds[0]),last=calc.get(ds[ds.length-1]);
-    return {n,mo,days:dayN,E:last.F,J:last.K,PF:last.K?last.F/last.K:null,MD:Math.max(...ds.map(d=>calc.get(d).N)),AI:last.AI,AN:last.AN,AO:last.AO,open:first.prev.s,close:last.r.s,oc:first.prev.c,cc:last.r.c};
-  });
-  const PK=slotIdx(RT('ps')),NI=slotIdx(RT('ns')),NM=[0,1,2,3,4].filter(i=>!PK.includes(i)&&!NI.includes(i)); const sI=(a,ix)=>ix.reduce((t,i)=>t+a[i],0);
-  const Y=SS.y, ry=rows.slice(Y*12,Y*12+12), R=ry.filter(Boolean);
-  if(SS.m===null){ const l=R[R.length-1]; SS.m=l?l.mo%12:'T'; }
-  $('sychips').innerHTML=Array.from({length:NYR},(_,i)=>`<button type="button" data-y="${i}" class="${i===Y?'on':''}">${Y0+i}</button>`).join(''); $('sychips').querySelectorAll('button').forEach(b=>b.onclick=()=>{SS.y=+b.dataset.y;SS.m=null;buildSummary();});
-  const cmp=v=>{v=Number(v)||0; return v>=1e5?(v/1e5).toFixed(2)+' L':fmt(v,0);};
-  const ICON=['❄️','💝','🌸','☀️','🌞','🌧️','🌦️','🌻','🍂','🪔','🌫️','🎄'];
-  let t=''; for(let m=0;m<12;m++){ const x=ry[m]; t+=`<button type="button" data-m="${m}" class="${x?'':'off'} ${SS.m===m?'on':''}"><span class="i">${ICON[m]}</span><b>${['ஜன','பிப்','மார்','ஏப்','மே','ஜூன்','ஜூலை','ஆக','செப்','அக்','நவ','டிச'][m]}</b><small>${x?cmp(x.E):'–'}</small></button>`; }
-  const ty=R.reduce((a,x)=>a+x.E,0);
-  t+=`<button type="button" data-m="T" class="tot ${SS.m==='T'?'on':''}"><span class="i">📊</span><b>வருடத்தின் மொத்தம்</b><small>${R.length?cmp(ty)+' Units':'–'}</small></button>`;
-  $('smt').innerHTML=t;
-  $('smt').querySelectorAll('button').forEach(b=>b.onclick=()=>{SS.m=b.dataset.m==='T'?'T':+b.dataset.m; buildSummary();});
-  let d='';
-  const card=(l,v,c)=>`<div><span>${l}</span><b${c?` class="${c}"`:''}>${v}</b></div>`;
-  let x=null,title='';
-  if(SS.m==='T'){ if(R.length){ const q=k=>R.reduce((a,z)=>a+z[k],0), ai=[0,1,2,3,4].map(i=>R.reduce((a,z)=>a+z.AI[i],0));
-      x={days:q('days'),E:q('E'),J:q('J'),PF:q('J')?q('E')/q('J'):null,MD:Math.max(...R.map(z=>z.MD)),AI:ai,AN:q('AN'),AO:q('AO'),open:R[0].open,close:R[R.length-1].close,oc:R[0].oc,cc:R[R.length-1].cc}; } title=(Y0+Y)+' – வருடத்தின் மொத்தம்'; }
-  else { x=ry[SS.m]||null; title=MN[SS.m]+' '+(Y0+Y); }
-  if(!x){ d=`<div class="sdt">${title}</div><p class="note">இந்தக் காலத்துக்கு ரீடிங் இல்லை.</p>`; }
-  else {
-    const over=sanMD()&&x.MD>sanMD();
-    const row=(l,v,c)=>`<p><span>${l}</span><b${c?` class="${c}"`:''}>${v}</b></p>`;
-    d=`<div class="sdt">${title}</div>`+
-      `<div class="sl"><h4>பொது</h4>`+row('நாட்கள்',x.days)+row('Units (kWh)',fmt(x.E))+row('KVARH',fmt(x.J))+row('Power Factor',x.PF==null?'–':fmt(x.PF,3))+row('Max MD',fmt(x.MD)+' kVA'+(sanMD()?` (${Math.round(x.MD/sanMD()*100)}%)`:''),over?'over':'')+`</div>`+
-      `<div class="sl"><h4>துணை மீட்டர் Units</h4>`+[0,1,3,4].map(i=>row('C'+(i+1),fmt(x.AI[i]))).join('')+row('மொத்தம் (C1+C2+C4+C5)',fmt(x.AN))+row('வேறுபாடு (Main − Total)',fmt(Math.round(x.AO)||0))+`</div>`+
-      `<div class="sl"><h4>Slot வாரியாக</h4>`+row('Peak (C1+C2)',fmt(sI(x.AI,PK)))+row('Normal (C4)',fmt(sI(x.AI,NM)))+row('Night (C5)',fmt(sI(x.AI,NI)))+`</div>`;
-    if(SS.m==='T'){ d+=`<div class="sdt" style="font-size:.95rem">மாதவாரி Units</div><div class="tw"><table class="sum"><thead><tr><th>மாதம்</th><th>நாட்கள்</th><th>Units</th><th>KVARH</th><th>PF</th></tr></thead><tbody>`+R.map(z=>`<tr><td class="l">${MN[z.mo%12]}</td><td>${z.days}</td><td class="g">${fmt(z.E)}</td><td class="g">${fmt(z.J)}</td><td class="g">${z.PF==null?'–':fmt(z.PF,3)}</td></tr>`).join('')+`</tbody></table></div>`; }
-  }
-  $('sdet').innerHTML=d;
-}
-
-/* ---------- bill (EB method, as in the Nov 2026 HT bill) ---------- */
-const DEF={ind:7.5,peak:1.875,night:0.375,dem:608,min:90,tax:5,rent:4090,sgt:0.1,levy:1216,ps:'1,2',ns:'5'};
-const RT=k=>{const v=profile['r_'+k]; return v!=null&&v!==''?v:DEF[k];};
-const slotIdx=t=>String(t).split(/[,\s]+/).map(x=>parseInt(x)-1).filter(i=>i>=0&&i<5);
-const r2=x=>Math.round(x*100)/100;
-const OAL=["C001 AMR Meter Reading Charges", "C002 O&M Charges", "C003 Transmission Charges", "C004 System Operation Charges", "C005 RKVAh Penalty", "C006 Import Energy Charges", "C007 Scheduling Charges", "C008 Other Charges", "C010 DSM Charges", "WHLC Wheeling Charges"];
-function computeBill(o){
-  const R=o.rates, g=o.gross, sol=o.solar;
-  const used=g.map((v,i)=>Math.min(v,Math.max(0,sol[i]||0)));
-  const net=g.map((v,i)=>v-used[i]);
-  const sum=(a,idx)=>idx.reduce((t,i)=>t+a[i],0);
-  const netTot=net.reduce((a,b)=>a+b,0), peakNet=sum(net,slotIdx(R.ps)), nightNet=sum(net,slotIdx(R.ns)), usedTot=used.reduce((a,b)=>a+b,0);
-  const uInd=Math.round(netTot), uPk=Math.round(peakNet), uNi=Math.round(nightNet);
-  const e1=r2(uInd*R.ind), e2=r2(uPk*R.peak), e3=r2(uNi*R.night), eTot=r2(e1+e2-e3);
-  const san=o.san||0, rec=o.recMD;
-  const billedMD=san?Math.max(rec,san*R.min/100):rec;
-  const levyUnits=san&&rec>san?rec-san:0, levy=r2(levyUnits*R.levy);
-  const dem=r2((billedMD-levyUnits)*R.dem), de=r2(eTot+dem);
-  const rent=+R.rent||0;
-  const etaxBase=netTot*R.ind+peakNet*R.peak+rec*R.dem, etax=r2(etaxBase*R.tax/100);
-  const raw=de+levy+rent+etax, assess=Math.round(raw), rounding=r2(assess-raw);
-  const sgt=Math.round(usedTot*R.sgt), oa=+o.oa||0, net_=assess+oa+sgt;
-  return {used,net,netTot,peakNet,nightNet,usedTot,uInd,uPk,uNi,e1,e2,e3,eTot,billedMD,rec,dem,de,levyUnits,levy,rent,etaxBase,etax,rounding,assess,oa,sgt,net:net_,netSlots:net};
-}
+<section id="entry" hidden>
+  <div class="drow">
+    <button class="btn sec" id="prevd" aria-label="முந்தைய நாள்">◀</button>
+    <div class="dbox"><span id="dshow"></span><input type="date" id="edate" aria-label="தேதி" min="2026-01-01" max="2035-12-31"></div>
+    <button class="btn sec" id="nextd" aria-label="அடுத்த நாள்">▶</button>
+  </div>
+  <div id="mdbig" role="alert" hidden></div>
+  <div class="card">
+    <h2>ரீடிங் உள்ளீடு <span class="badge">Final Reading</span></h2>
+    <div class="grid egrid">
