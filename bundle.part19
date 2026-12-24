@@ -1,0 +1,84 @@
+  $('rp_wa').onclick=()=>{ let n=String(profile.mobile||'').replace(/\D/g,''); if(n.length===10)n='91'+n; const u=(n?'https://wa.me/'+n:'https://wa.me/')+'?text='+encodeURIComponent(t); if(NATIVE)call('openUrl',{url:u}); else window.open(u,'_blank'); };
+  $('rp_cp').onclick=()=>{ $('rp_t').select(); try{ navigator.clipboard.writeText(t); }catch(e){ document.execCommand('copy'); } };
+  $('rp_x').onclick=()=>{ box.innerHTML=''; };
+}
+let lastWrongSent=null;
+function pushLast(){}
+function wrongText(o){ return `ரீடிங் தவறாக உள்ளது (${o.col.date||'?'}) – ${o.issues[0]||'படிக்க முடியவில்லை'}. தயவு செய்து சரியான ரீடிங் படத்தை மீண்டும் அனுப்பவும். / Reading is wrong, please resend.`; }
+function addLog(lines){ const e=$('wa_log'); if(!e)return; lines.forEach(l=>{ const p=document.createElement('div'); p.textContent=new Date().toLocaleString()+' – '+l; e.prepend(p); }); }
+async function applyCols(list){ for(const o of list){ await saveRec(o.key,o.rec); } pushLast(); if(list.length)showReport(list[list.length-1].key); }
+/* returns a promise resolved with true when the image is finished with (applied / replied / dismissed) */
+function showReview(cols,fromWa){ return new Promise(async res=>{
+  const ev=evalCols(cols); const box=$('rv'); const last=ev[ev.length-1];
+  const news=ev.filter(o=>o.st==='new'), bad=ev.filter(o=>o.st==='bad'), mis=ev.filter(o=>o.st==='mismatch');
+  const lastBad=last&&last.st==='bad';
+  if(lastBad){ const txt=wrongText(last); addLog(['ரீடிங் தவறு: '+txt]);
+    box.innerHTML=`<div class="card" style="border:2px solid var(--warn)"><h2 style="color:var(--warn)">ரீடிங் தவறு – சேர்க்கப்படவில்லை</h2><p>${esc(last.col.date||'')}: ${last.issues.map(esc).join('; ')}</p><p class="note">இந்த ரீடிங் பதிவு செய்யப்படவில்லை. கீழே உள்ள பட்டனை அழுத்தி WhatsApp-ல் "EB Reading" குழுவைத் தேர்ந்தெடுத்து Send அழுத்தவும்.</p><textarea rows="3" style="width:100%" readonly>${esc(txt)}</textarea><div class="row"><button class="btn" id="rv_wa">WhatsApp குழுவுக்கு அனுப்பு</button><button class="btn sec" id="rv_x">மூடு</button></div></div>`;
+    $('rv_wa').onclick=()=>{ if(NATIVE)call('shareText',{text:txt}); };
+    $('rv_x').onclick=()=>{ box.innerHTML=''; res(true); }; return; }
+  const auto=cfg.auto&&news.length&&!mis.length&&!bad.length&&!news.some(o=>o.warn);
+  if(auto){ await applyCols(news); addLog(['தானாக சேர்க்கப்பட்டது: '+news.map(o=>o.key).join(', ')]); res(true); return; }
+  if(!news.length&&!mis.length&&!bad.length){ addLog(['படத்தில் புதிய ரீடிங் இல்லை (எல்லாம் ஏற்கனவே உள்ளது)']); box.innerHTML=''; res(true); return; }
+  const rows=ev.map((o,i)=>{ const c=o.col, lab={new:'புதியது',same:'ஏற்கனவே சரி',mismatch:'வேறுபாடு!',bad:'தவறு'}[o.st];
+    return `<tr><td>${o.st==='new'?`<input type="checkbox" data-i="${i}" checked>`:''}</td><td>${esc(c.date||'?')}<br><small>${o.key||''}</small></td><td>${esc(lab)}</td><td style="text-align:left;white-space:normal">C ${c.c} · ${[c.c1,c.c2,c.c3,c.c4,c.c5].join(' / ')} · KVAH ${c.kvah} · MD ${o.rec?o.rec.m:''}${o.issues.length?'<br><b style="color:var(--warn)">'+o.issues.map(esc).join('; ')+'</b>':''}${o.gap!=null&&o.st!=='bad'?`<br><span class="note">Main − Total வேறுபாடு: <b>${(Math.round(o.gap*10)/10)} யூனிட்</b> – ${o.warn?'<b style="color:var(--warn)">±40 வரம்புக்கு மேல், சரிபார்க்கவும்</b>':'அனுமதிக்கப்பட்ட வரம்பு (±40); அடுத்த நாள் தானாக சரியாகும்'}</span>`:''}${o.st==='mismatch'?'<br><span class="note">ஷீட்டில்: '+esc(JSON.stringify(norm(eff(o.key)).s))+'</span>':''}</td></tr>`; }).join('');
+  box.innerHTML=`<div class="card"><h2>படத்திலிருந்து படித்தவை – சரிபார்க்கவும்</h2><div class="tw"><table><tbody>${rows}</tbody></table></div><div class="row"><button class="btn" id="rv_ok">தேர்ந்தவற்றை சேர்</button><button class="btn sec" id="rv_no">ரத்து</button></div></div>`;
+  $('rv_ok').onclick=async()=>{ const pick=[...box.querySelectorAll('input[data-i]:checked')].map(x=>ev[+x.dataset.i]); await applyCols(pick); if(!pick.length)box.innerHTML=''; res(true); };
+  $('rv_no').onclick=()=>{ box.innerHTML=''; res(true); };
+}); }
+async function processImage(b64){
+  if(!cfg.gKey)return null;
+  $('wa_state').textContent='படத்தை படிக்கிறது…';
+  const g=await call('gemini',{key:cfg.gKey,model:cfg.gModel||'gemini-2.5-flash',prompt:PROMPT,b64});
+  $('wa_state').textContent='';
+  if(g.error){ addLog(['Gemini பிழை: '+g.error]); return null; }
+  const j=parseJ(g.text); if(!j||!Array.isArray(j.columns)||!j.columns.length){ addLog(['படத்தில் இருந்து தரவு எடுக்க முடியவில்லை']); return null; }
+  return j.columns;
+}
+const MFIELDS=[['date','தேதி (dd-mm-yy)','text'],['c','kWhr மொத்தம்'],['c1','C1'],['c2','C2'],['c4','C4'],['c5','C5'],['kvah','KVAH மொத்தம்'],['k1','KVAH C1'],['k2','KVAH C2'],['k4','KVAH C4'],['k5','KVAH C5'],['m0','MD 1'],['m1','MD 2'],['m2','MD 3'],['m3','MD 4'],['m4','MD 5'],['m5','MD 6']];
+function manualEntry(b64){ return new Promise(res=>{ const box=$('rv');
+  box.innerHTML=`<div class="card"><h2>புதிய படம் – ரீடிங்கை பார்த்து உள்ளிடவும்</h2><img src="data:image/jpeg;base64,${b64}" style="max-width:100%;border:1px solid var(--line);border-radius:6px"><p class="note">படத்தில் <b>கடைசி (வலப்புறம்)</b> நெடுவரிசையின் எண்களை உள்ளிடவும். கூட்டுத்தொகை சரிபார்ப்பு தானாக நடக்கும்; தவறு என்றால் சேர்க்காது.</p><div class="grid w">${MFIELDS.map(f=>`<label>${f[1]}<input id="mf_${f[0]}" type="${f[2]||'number'}" step="any" inputmode="decimal"></label>`).join('')}</div><div class="row"><button class="btn" id="mf_ok">சரிபார்</button><button class="btn sec" id="mf_no">படத்தை நீக்கு</button></div></div>`;
+  $('mf_ok').onclick=()=>{ const g=id=>$('mf_'+id).value.trim(), v=id=>g(id)===''?null:parseFloat(g(id)); const col={date:g('date'),c:v('c'),c1:v('c1'),c2:v('c2'),c3:0,c4:v('c4'),c5:v('c5'),kvah:v('kvah'),k1:v('k1'),k2:v('k2'),k3:0,k4:v('k4'),k5:v('k5'),md:[0,1,2,3,4,5].map(i=>v('m'+i)).filter(x=>x!=null)}; box.innerHTML=''; res([col]); };
+  $('mf_no').onclick=()=>{ box.innerHTML=''; res(null); }; }); }
+function parseText(t){
+  const dm=/(\d{1,2})\s*[-\/.]\s*(\d{1,2})\s*[-\/.]\s*(\d{2,4})/.exec(t); if(!dm)return {err:'தேதி (dd-mm-yy) கிடைக்கவில்லை'};
+  const nums=(t.replace(dm[0],' ').match(/-?\d+(?:\.\d+)?/g)||[]).map(Number);
+  if(nums.length===8||nums.length===7){ const n=nums.length===7?[nums[0],nums[1],nums[2],0,nums[3],nums[4],nums[5],nums[6]]:nums; return {cols:[{date:dm[0].replace(/\s/g,''),c:n[0],c1:n[1],c2:n[2],c3:n[3],c4:n[4],c5:n[5],kvah:n[6],md:[n[7]]}]}; }
+  let a; if(nums.length===18)a=nums; else if(nums.length===30)a=[...nums.slice(7,13),...nums.slice(15,21),...nums.slice(24,30)];
+  else return {err:'தேதிக்குப் பின் 8 எண்கள் தேவை (C, C1, C2, C3, C4, C5, KVAH, MD); '+nums.length+' கிடைத்தன'};
+  return {cols:[{date:dm[0].replace(/\s/g,''),c:a[0],c1:a[1],c2:a[2],c3:a[3],c4:a[4],c5:a[5],kvah:a[6],k1:a[7],k2:a[8],k3:a[9],k4:a[10],k5:a[11],md:a.slice(12,18)}]};
+}
+let checking=false;
+const WA_ON=false;
+async function checkPending(){
+  if(!WA_ON)return;
+  if(!NATIVE||checking)return; checking=true;
+  try{
+    const ev=await call('waEvents'); if(ev&&ev.lines&&ev.lines.length)addLog(ev.lines);
+    const l=await call('listPending'); const names=(l&&l.names)||[];
+    for(const name of names){
+      const p=await call('readPending',{name}); if(!p||p.error)continue;
+      if(p.text!=null){ const r=parseText(p.text); if(r.err){ addLog(['எண் செய்தி படிக்க முடியவில்லை: '+r.err]); await new Promise(rs=>{ $('rv').innerHTML=`<div class="card" style="border:2px solid var(--warn)"><h2 style="color:var(--warn)">எண் செய்தி படிக்க முடியவில்லை</h2><p>${esc(r.err)}</p><p class="note">வரிசை: தேதி, C, C1, C2, C3, C4, C5, KVAH, MD (ஒவ்வொன்றும் தனி வரியில்).</p><div class="row"><button class="btn sec" id="tx_x">சரி</button></div></div>`; $('tx_x').onclick=()=>{ $('rv').innerHTML=''; rs(); }; }); } else await showReview(r.cols,true); await call('deletePending',{name}); continue; }
+      let cols=null; if(p.json){ try{ cols=JSON.parse(p.json).columns; }catch(e){} }
+      if(!cols)cols=await processImage(p.b64);
+      if(!cols)cols=await manualEntry(p.b64);
+      if(cols&&cols.length)await showReview(cols,true);
+      await call('deletePending',{name});
+    }
+  }finally{ checking=false; }
+}
+function shrink(file){ return new Promise((res,rej)=>{ const img=new Image(); const u=URL.createObjectURL(file);
+  img.onload=()=>{ const k=Math.min(1,1800/Math.max(img.width,img.height)); const c=document.createElement('canvas'); c.width=Math.round(img.width*k); c.height=Math.round(img.height*k); c.getContext('2d').drawImage(img,0,0,c.width,c.height); URL.revokeObjectURL(u); res(c.toDataURL('image/jpeg',0.85).split(',')[1]); };
+  img.onerror=()=>rej('படம் திறக்க முடியவில்லை'); img.src=u; }); }
+function fillSettings(){ $('ge_key').value=cfg.gKey||''; $('ge_model').value=cfg.gModel||''; $('ge_auto').checked=!!cfg.auto; if(cfg.drive)setDr('Drive இணைக்கப்பட்டுள்ளது ✓ '+(cfg.gmail||'')); else if(cfg.needRelink)setDr('புதிய முறை: Google உள்நுழைவு மூலம் Drive-ஐ மீண்டும் இணைக்கவும்',true); }
+function readSettings(){ cfg.gKey=$('ge_key').value.trim(); cfg.gModel=$('ge_model').value.trim(); cfg.auto=$('ge_auto').checked; persist(); }
+
+/* ---------- users / roles (Admin x1, Entry <=5, View rest) ---------- */
+const ROLES={admin:'தலைமை (Admin)',entry:'ரீடிங் பதிவு',view:'பார்வை மட்டும்'};
+const roleOf=()=>!NATIVE?'admin':(ME&&ME.role)||'view';
+function deny(m){ alert(m); try{ refreshAll(true); }catch(e){} }
+function allowSave(date,rec){
+  if(!NATIVE)return true; const r=roleOf();
+  if(r==='admin')return true;
+  if(r==='entry'){ if(rec&&!done(norm(eff(date))))return true; deny('இந்த நாளின் ரீடிங் ஏற்கனவே பதிவாகிவிட்டது. திருத்தம் தலைமை (Admin) மட்டுமே செய்யலாம்.'); return false; }
+  deny('உங்களுக்கு பார்வை மட்டும் அனுமதி. ரீடிங் பதிவு செய்ய தலைமையிடம் கேளுங்கள்.'); return false;
+}
