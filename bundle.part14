@@ -1,89 +1,148 @@
-  $('mf_ok').onclick=()=>{ const g=id=>$('mf_'+id).value.trim(), v=id=>g(id)===''?null:parseFloat(g(id)); const col={date:g('date'),c:v('c'),c1:v('c1'),c2:v('c2'),c3:0,c4:v('c4'),c5:v('c5'),kvah:v('kvah'),k1:v('k1'),k2:v('k2'),k3:0,k4:v('k4'),k5:v('k5'),md:[0,1,2,3,4,5].map(i=>v('m'+i)).filter(x=>x!=null)}; box.innerHTML=''; res([col]); };
-  $('mf_no').onclick=()=>{ box.innerHTML=''; res(null); }; }); }
-function parseText(t){
-  const dm=/(\d{1,2})\s*[-\/.]\s*(\d{1,2})\s*[-\/.]\s*(\d{2,4})/.exec(t); if(!dm)return {err:'தேதி (dd-mm-yy) கிடைக்கவில்லை'};
-  const nums=(t.replace(dm[0],' ').match(/-?\d+(?:\.\d+)?/g)||[]).map(Number);
-  if(nums.length===8||nums.length===7){ const n=nums.length===7?[nums[0],nums[1],nums[2],0,nums[3],nums[4],nums[5],nums[6]]:nums; return {cols:[{date:dm[0].replace(/\s/g,''),c:n[0],c1:n[1],c2:n[2],c3:n[3],c4:n[4],c5:n[5],kvah:n[6],md:[n[7]]}]}; }
-  let a; if(nums.length===18)a=nums; else if(nums.length===30)a=[...nums.slice(7,13),...nums.slice(15,21),...nums.slice(24,30)];
-  else return {err:'தேதிக்குப் பின் 8 எண்கள் தேவை (C, C1, C2, C3, C4, C5, kVAh, MD); '+nums.length+' கிடைத்தன'};
-  return {cols:[{date:dm[0].replace(/\s/g,''),c:a[0],c1:a[1],c2:a[2],c3:a[3],c4:a[4],c5:a[5],kvah:a[6],k1:a[7],k2:a[8],k3:a[9],k4:a[10],k5:a[11],md:a.slice(12,18)}]};
+  const sdv=profile.sd||profile.sm;
+  pv.innerHTML='<div class="card"><h2>நிறுவனம் <span class="badge">Company</span></h2>'
+   +'<p style="font-size:1.15rem;font-weight:800;margin:4px 0">'+esc(profile.name||'')+'</p>'
+   +kv('தொழிற்சாலை முகவரி',esc(profile.addr||''))+kv('நிர்வாக அலுவலக முகவரி',esc(profile.addr2||''))+kv('சேவை எண்',esc(profile.cno||''))
+   +kv('Sanctioned Demand',sdv?fmt(sdv)+' KVA':'')+'</div>'
+   +'<div class="card"><h2>பில் கட்டண விகிதம் <span class="badge">Billing</span></h2>'
+   +kv('Industrial (₹/unit)',RT('ind'))+kv('Peak (₹/unit கூடுதல்)',RT('peak'))+kv('Night rebate (₹/unit)',RT('night'))+kv('MD / Demand Charges (₹/KVA)',RT('dem'))+'</div>';
 }
-let checking=false;
-const WA_ON=false;
-async function checkPending(){
-  if(!WA_ON)return;
-  if(!NATIVE||checking)return; checking=true;
-  try{
-    const ev=await call('waEvents'); if(ev&&ev.lines&&ev.lines.length)addLog(ev.lines);
-    const l=await call('listPending'); const names=(l&&l.names)||[];
-    for(const name of names){
-      const p=await call('readPending',{name}); if(!p||p.error)continue;
-      if(p.text!=null){ const r=parseText(p.text); if(r.err){ addLog(['எண் செய்தி படிக்க முடியவில்லை: '+r.err]); await new Promise(rs=>{ $('rv').innerHTML=`<div class="card" style="border:2px solid var(--warn)"><h2 style="color:var(--warn)">எண் செய்தி படிக்க முடியவில்லை</h2><p>${esc(r.err)}</p><p class="note">வரிசை: தேதி, C, C1, C2, C3, C4, C5, kVAh, MD (ஒவ்வொன்றும் தனி வரியில்).</p><div class="row"><button class="btn sec" id="tx_x">சரி</button></div></div>`; $('tx_x').onclick=()=>{ $('rv').innerHTML=''; rs(); }; }); } else await showReview(r.cols,true); await call('deletePending',{name}); continue; }
-      let cols=null; if(p.json){ try{ cols=JSON.parse(p.json).columns; }catch(e){} }
-      if(!cols)cols=await processImage(p.b64);
-      if(!cols)cols=await manualEntry(p.b64);
-      if(cols&&cols.length)await showReview(cols,true);
-      await call('deletePending',{name});
-    }
-  }finally{ checking=false; }
+function applyProfLock(){
+  renderProfView();
+  const L=profLockInfo(); const pl=$('plock'); pl.hidden=!L.locked; pl.textContent=L.why||'';
+  document.querySelectorAll('#prof input').forEach(i=>{ if(i.id!=='p_unlock_pin')i.disabled=L.locked; }); $('psave').hidden=L.locked;
+  $('punlock').hidden=L.mode!=='pin';
 }
-function shrink(file){ return new Promise((res,rej)=>{ const img=new Image(); const u=URL.createObjectURL(file);
-  img.onload=()=>{ const k=Math.min(1,1800/Math.max(img.width,img.height)); const c=document.createElement('canvas'); c.width=Math.round(img.width*k); c.height=Math.round(img.height*k); c.getContext('2d').drawImage(img,0,0,c.width,c.height); URL.revokeObjectURL(u); res(c.toDataURL('image/jpeg',0.85).split(',')[1]); };
-  img.onerror=()=>rej('படம் திறக்க முடியவில்லை'); img.src=u; }); }
-function fillSettings(){ $('ge_key').value=cfg.gKey||''; $('ge_model').value=cfg.gModel||''; $('ge_auto').checked=!!cfg.auto; if(cfg.drive)setDr('Drive இணைக்கப்பட்டுள்ளது ✓ '+(cfg.gmail||'')); else if(cfg.needRelink)setDr('புதிய முறை: Google உள்நுழைவு மூலம் Drive-ஐ மீண்டும் இணைக்கவும்',true); }
-function readSettings(){ cfg.gKey=$('ge_key').value.trim(); cfg.gModel=$('ge_model').value.trim(); cfg.auto=$('ge_auto').checked; persist(); }
+$('p_unlock_btn').onclick=()=>{ const p=$('p_unlock_pin').value.trim(); if(ME&&ME.pin===hashPin(ME.name,p)){ profUnlocked=true; $('p_unlock_pin').value=''; $('p_unlock_msg').textContent=''; applyProfLock(); } else $('p_unlock_msg').textContent='PIN தவறு'; };
+function applyProfile(){
+  MULT=+profile.mult>0?+profile.mult:2000;
+  updateBanner(); fillProfile(false); applyProfLock();
+  refreshAll(true);
+}
+$('psave').onclick=async()=>{
+  { const L=profLockInfo(); if(L.locked){ deny(L.why.replace('🔒 ','')); return; } }
+  const n=id=>{const x=$(id).value;return x===''?null:parseFloat(x);};
+  const p={}; PTXT.forEach(k=>{p[k]=$('p_'+k).value.trim();});
+  p.sd=n('p_sd'); p.sm=n('p_sm'); p.mult=n('p_mult')||2000;
+  ['ind','peak','night','dem','min','tax','rent','sgt','levy'].forEach(k=>p['r_'+k]=n('q_'+k)); p.r_ps=$('q_ps').value.trim(); p.r_ns=$('q_ns').value.trim();
+  const o={c:n('p_o_c'),h:n('p_o_h'),s:[0,1,2,3,4].map(i=>i===2?0:n('p_o_s'+i))};
+  if(o.c!=null&&o.h!=null&&o.s.every(v=>v!=null))p.open=o;
+  { const h=profile.rh, was=h&&h.length?h[h.length-1]:null, oldR={}; RKEYS.forEach(k=>oldR[k]=was?was.r[k]:RT(k));
+    const oldSm=was?was.sm:profile.sm, newR={}; RKEYS.forEach(k=>{ const x=p['r_'+k]; newR[k]=x==null||x===''?DEF[k]:x; });
+    const changed=RKEYS.some(k=>isTxt(k)?String(newR[k])!==String(oldR[k]):+newR[k]!==+oldR[k])||(oldSm!=null&&p.sm!==oldSm);
+    if(h)p.rh=h;
+    if(changed){ const from=await askMonth(); if(!from){ $('pmsg').textContent='சேமிக்கப்படவில்லை'; return; }
+      p.rh=(h&&h.length?h:[{from:'0000-00',r:oldR,sm:oldSm??null}]).filter(e=>e.from<from).concat([{from,r:newR,sm:p.sm}]); } }
+  { if(profile.mh)p.mh=profile.mh;
+    if(p.mult!==MULT){ const from=await askDate(); if(!from){ $('pmsg').textContent='சேமிக்கப்படவில்லை'; return; }
+      p.mh=(profile.mh&&profile.mh.length?profile.mh:[{from:'0000-00-00',v:MULT}]).filter(e=>e.from<from).concat([{from,v:p.mult}]); } }
+  p.savedAt=Date.now(); profUnlocked=false; profile=p; MULT=p.mult;
+  if(dbH){ try{ await dbH.collection('settings').doc('profile').set(p); }catch(e){ $('pmsg').textContent='சேமிக்க முடியவில்லை'; return; } }
+  else localSave('p','p');
+  updateBanner(); refreshAll(true); applyProfLock(); $('pmsg').textContent='சேமிக்கப்பட்டது'; $('pmsg').className='msg';
+};
 
-/* ---------- users / roles (Admin x1, Entry <=5, View rest) ---------- */
-const ROLES={admin:'தலைமை (Admin)',entry:'ரீடிங் பதிவு',view:'பார்வை மட்டும்'};
-const roleOf=()=>!NATIVE?'admin':(ME&&ME.role)||'view';
-function deny(m){ alert(m); try{ refreshAll(true); }catch(e){} }
-function allowSave(date,rec){
-  if(!NATIVE)return true; const r=roleOf();
-  if(r==='admin')return true;
-  if(r==='entry'){ if(rec&&!done(norm(eff(date))))return true; deny('இந்த நாளின் ரீடிங் ஏற்கனவே பதிவாகிவிட்டது. திருத்தம் தலைமை (Admin) மட்டுமே செய்யலாம்.'); return false; }
-  deny('உங்களுக்கு பார்வை மட்டும் அனுமதி. ரீடிங் பதிவு செய்ய தலைமையிடம் கேளுங்கள்.'); return false;
+/* ---------- tabs ---------- */
+function openTab(t){
+  if(t==='rep'&&roleOf()!=='admin')t='home';
+  document.querySelectorAll('nav button').forEach(x=>x.setAttribute('aria-selected',x.dataset.tab===t));
+  ['home','prof','entry','month','sum','bill','rep','set'].forEach(k=>$(k).hidden=k!==t);
+  document.body.dataset.tab=t; $('topbar').hidden=(t==='home'); const TT={prof:['Company Details','நிறுவன விவரம்'],entry:['Daily Entry','தினசரி உள்ளீடு'],month:['Monthly Table','மாத அட்டவணை'],sum:['Monthly Summary','மாதச் சுருக்கம்'],bill:['Bill Calculation','பில் கணக்கு'],set:['Settings & Backup',''],rep:['Reports','']}; if(TT[t])$('tb_title').innerHTML=TT[t][0]; window.scrollTo(0,0);
+  if(t!=='prof')profUnlocked=false;
+  if(t==='prof'){ fillProfile(true); applyProfLock(); }
+  if(t==='bill')fillBill(true);
+  if(t==='rep')showRep();
+  if(t==='entry'&&NATIVE&&roleOf()!=='admin'){ const l=lastDone(); const i=l?DATES.indexOf(l.d)+1:0; setDate(DATES[Math.min(i,DATES.length-1)]); }
+  refreshAll(true);
 }
-function hashPin(n,p){ const s='pmp|'+n.trim().toLowerCase()+'|'+p; let h1=0xdeadbeef,h2=0x41c6ce57; for(let i=0;i<s.length;i++){ const c=s.charCodeAt(i); h1=Math.imul(h1^c,2654435761); h2=Math.imul(h2^c,1597334677); }
-  h1=Math.imul(h1^(h1>>>16),2246822507)^Math.imul(h2^(h2>>>13),3266489909); h2=Math.imul(h2^(h2>>>16),2246822507)^Math.imul(h1^(h1>>>13),3266489909);
-  return (4294967296*(2097151&h2)+(h1>>>0)).toString(36); }
-function newRecovery(admin){ const code=String(Math.floor(10000000+Math.random()*90000000)); admin.rc=hashPin('rc',code); saveUsers(); alert('தலைமை மீட்பு குறியீடு: '+code+'\n\nஇதை எழுதி பத்திரமாக வைத்துக்கொள்ளுங்கள். தலைமை PIN மறந்தால் இதன் மூலம் மீட்கலாம். இது மீண்டும் காட்டப்படாது.'); renderUsers(); }
-function saveUsers(){ tm['u:u']=Date.now(); persist(); scheduleSync(); }
-function applyRole(){
-  const r=roleOf(); $('who').textContent=NATIVE&&ME?('👤 '+ME.name+' · '+ROLES[r]+' · '):'';
-  $('me_role').textContent=ROLES[r]; $('me_line').textContent=ME?ME.name:'';
-  $('usr_card').hidden=r!=='admin'; $('bk_card').hidden=r!=='admin'; $('dr_new').hidden=r!=='admin'; $('dr_off').hidden=r!=='admin'; $('dr_note').hidden=r!=='admin';
-  applyProfLock(); $('bsave').disabled=r!=='admin';
-  const adm=r==='admin'; $('xd').hidden=!adm; $('nextd').hidden=!adm; $('prevd').hidden=!adm; $('del').hidden=!adm; $('edate').disabled=!adm;
-  document.querySelectorAll('#entry input').forEach(i=>{ if(i.type!=='hidden'&&i.id!=='edate')i.disabled=(r==='view'); }); $('save').hidden=(r==='view');
-  if(adm)renderUsers();
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{navigated=true;openTab(b.dataset.tab);});
+document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{navigated=true;openTab(b.dataset.go);if(b.dataset.go==='month')buildMonth();});
+$('tb_back').onclick=()=>openTab('home'); $('tb_home').onclick=()=>openTab('home');
+document.body.dataset.tab='home';
+function monthBillAmt(mo){
+  const ks=[...calc.keys()].filter(k=>mi(k)===mo); if(!ks.length)return null;
+  const last=calc.get(ks[ks.length-1]); const b=bills[bk(mo)]||{};
+  const R=ratesFor(mo);
+  const solar=[0,1,2,3,4].map(i=>(b.solar||[])[i]||0); const sheetMD=Math.max(...ks.map(k=>calc.get(k).N)); const recMD=b.md!=null?b.md:sheetMD;
+  const gross=last.AI.map((x,i)=>(b.g||[])[i]!=null?b.g[i]:x); const oaTot=(b.oa||[]).reduce((a,v)=>a+(v||0),0);
+  return computeBill({gross,solar,recMD,san:R.sm,oa:oaTot,rates:R});
 }
-function setMe(u){ ME=u; cfg.me=u?u.id:null; persist(); $('login').style.display='none'; applyRole(); refreshAll(true); }
-function syncMe(){
-  if(!NATIVE)return;
-  if(ME){ const u=users.find(x=>x.id===ME.id); if(!u){ ME=null; cfg.me=null; persist(); applyRole(); showLogin(); } else { ME=u; applyRole(); } }
-  else if($('login').style.display==='block')showLogin();
+function lastKey(){ const ks=[...calc.keys()].filter(k=>!k.endsWith('x')); return ks[ks.length-1]; }
+function updateHome(){
+  const co=$('hm_co'); co.textContent=profile.name||'PMP Textile'; const n=co.textContent.length; co.style.fontSize='calc(var(--u)*'+(n>28?44:n>17?52:66)+')';
+  const k=lastKey(); if(!k)return; const c=calc.get(k), mo=mi(k);
+  $('hm_pf').textContent=c.L==null?'–':fmt(c.L,2); $('hm_md').textContent=fmt(c.N,0);
+  const d=new Date(), today=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+  $('hm_label').textContent=k===today?'Today’s Units':'Units ('+k.slice(8,10)+'/'+k.slice(5,7)+'/'+k.slice(0,4)+')';
+  $('hm_meter').textContent=Math.round(c.E).toLocaleString('en-IN'); $('hm_month').textContent=Math.round(c.F).toLocaleString('en-IN');
+  try{ const B=monthBillAmt(mo); $('hm_bill').textContent=B?Math.round(B.net).toLocaleString('en-IN'):'–'; }catch(e){ $('hm_bill').textContent='–'; }
+  const t=Math.max(0,...Object.values(tm).filter(x=>x>1e12)), p=x=>String(x).padStart(2,'0'), u=t?new Date(t):null;
+  $('hm_upd').textContent=u?p(u.getDate())+'-'+p(u.getMonth()+1)+'-'+u.getFullYear()+' '+p(u.getHours()%12||12)+':'+p(u.getMinutes())+' '+(u.getHours()<12?'AM':'PM'):k.split('-').reverse().join('-');
+  $('hm_dot').hidden=!(profile.sm&&c.N>profile.sm);
 }
-function authStart(){
-  $('logout').onclick=()=>{ ME=null; cfg.me=null; persist(); applyRole(); showLogin(); };
-  $('u_save').onclick=saveUserForm;
-  const u=cfg.me&&users.find(x=>x.id===cfg.me); if(u)setMe(u); else showLogin();
+const homeMsg=t=>{ $('hm_msg').textContent=t; $('hm_pop').hidden=false; };
+$('hm_ok').onclick=()=>{ $('hm_pop').hidden=true; };
+$('hm_bell').onclick=()=>{ const k=lastKey(), c=k&&calc.get(k); homeMsg(c&&profile.sm&&c.N>profile.sm?'Warning: MD '+fmt(c.N,0)+' KVA is above Sanction '+fmt(profile.sm,0)+' KVA':'No new notifications'); };
+$('hm_sync').onclick=async()=>{ if(!(NATIVE&&cfg.drive)){ homeMsg('Google Drive is not linked. Open Settings (gear) to link it.'); return; } homeMsg('Syncing…'); await driveSync(); homeMsg(($('dr_msg')&&$('dr_msg').textContent)||'Sync done'); };
+
+
+/* ---------- entry ---------- */
+let curDate=null;
+function readForm(){
+  const v=id=>{const x=$(id).value;return x===''?null:parseFloat(x);};
+  const o={c:v('f_c'),h:v('f_h'),m:v('f_m'),s:[0,1,2,3,4].map(i=>v('f_s'+i))};
+  const xf={c:v('xf_c'),h:v('xf_h'),m:v('xf_m'),s:[0,1,2,3,4].map(i=>v('xf_s'+i))};
+  const xi={c:v('xi_c'),h:v('xi_h'),s:[0,1,2,3,4].map(i=>v('xi_s'+i))};
+  const nz=a=>[0,1,3,4].some(i=>a[i]!=null); const anyF=xf.c!=null||xf.h!=null||xf.m!=null||nz(xf.s), anyI=xi.c!=null||xi.h!=null||nz(xi.s);
+  o.s[2]=0; xf.s[2]=0; xi.s[2]=0;
+  if(anyF||anyI) o.x={i:anyI?xi:null,f:xf};
+  return o;
 }
-function showLogin(){
-  const L=$('login'), B=$('lg_box'); L.style.display='block';
-  const head='<h1>PMP Textile Spinning Mill</h1><p style="font-weight:700">Energy Monitoring System</p>';
-  if(!users.length){
-    B.innerHTML=head+'<p><b>முதல் முறை</b></p><button class="btn" id="lg_new">நான் தலைமை (Admin) – புதிதாக அமை</button><button class="btn sec" id="lg_drv">தலைமை ஏற்கனவே அமைத்துவிட்டார் – பகிரப்பட்ட Drive கோப்பை இணை</button><p id="lg_msg"></p>';
-    $('lg_drv').onclick=async()=>{ $('lg_msg').textContent='Drive கோப்பைத் தேர்ந்தெடுங்கள்…'; await pickFile('open'); if(!users.length)$('lg_msg').textContent='இன்னும் பயனர்கள் வரவில்லை. சில வினாடி கழித்து மீண்டும் தொடவும்.'; else showLogin(); };
-    $('lg_new').onclick=()=>{ B.innerHTML=head+'<p><b>தலைமை (Admin) உருவாக்கு</b></p><input id="lg_n" placeholder="உங்கள் பெயர்"><input id="lg_p" inputmode="numeric" placeholder="PIN (4 எண்ணுக்கு மேல்)"><button class="btn" id="lg_ok">உருவாக்கு</button><p id="lg_msg"></p>';
-      $('lg_ok').onclick=()=>{ const n=$('lg_n').value.trim(), p=$('lg_p').value.trim(); if(!n||p.length<4){ $('lg_msg').textContent='பெயர் மற்றும் 4+ எண் PIN தேவை'; return; }
-        users=[{id:'u'+Date.now().toString(36),name:n,role:'admin',pin:hashPin(n,p)}]; saveUsers(); setMe(users[0]); newRecovery(users[0]); }; };
-    return; }
-  B.innerHTML=head+'<p><b>உள்நுழை</b></p><select id="lg_s">'+users.map(u=>'<option value="'+esc(u.id)+'">'+esc(u.name)+' – '+ROLES[u.role]+'</option>').join('')+'</select><input id="lg_p" inputmode="numeric" type="password" placeholder="PIN"><button class="btn" id="lg_ok">உள்ளே</button><button class="btn sec" id="lg_forgot">PIN மறந்துவிட்டேன்</button><p id="lg_msg"></p>';
-  $('lg_forgot').onclick=()=>{ B.innerHTML=head+'<p><b>PIN மறந்துவிட்டதா?</b></p><p>தலைமை: மீட்பு குறியீடு + புதிய PIN உள்ளிடவும். மற்றவர்கள்: தலைமையிடம் PIN மாற்றச் சொல்லுங்கள்.</p><input id="lg_rc" inputmode="numeric" placeholder="தலைமை மீட்பு குறியீடு (8 எண்)"><input id="lg_np" inputmode="numeric" placeholder="புதிய PIN (4+ எண்)"><button class="btn" id="lg_rok">தலைமை PIN மீட்டமை</button><button class="btn sec" id="lg_back">பின்</button><p id="lg_msg"></p>';
-    $('lg_back').onclick=showLogin;
-    $('lg_rok').onclick=()=>{ const a=users.find(x=>x.role==='admin'), c=$('lg_rc').value.trim(), np=$('lg_np').value.trim(); if(!a||!a.rc||a.rc!==hashPin('rc',c)){ $('lg_msg').textContent='மீட்பு குறியீடு தவறு'; return; } if(np.length<4){ $('lg_msg').textContent='புதிய PIN 4+ எண்'; return; } a.pin=hashPin(a.name,np); saveUsers(); setMe(a); }; };
-  $('lg_ok').onclick=()=>{ const u=users.find(x=>x.id===$('lg_s').value); if(u&&u.pin===hashPin(u.name,$('lg_p').value.trim()))setMe(u); else $('lg_msg').textContent='PIN தவறு'; };
+function fillForm(){
+  const r=norm(eff(curDate))||norm({});
+  $('f_c').value=r.c??'';$('f_h').value=r.h??'';$('f_m').value=r.m??'';
+  r.s.forEach((x,i)=>$('f_s'+i).value=x??''); $('f_s2').value=0;
+  const x=r.x||{i:null,f:null}, xi=x.i||{s:[]}, xf=x.f||{s:[]};
+  $('xi_c').value=xi.c??'';$('xi_h').value=xi.h??'';$('xf_c').value=xf.c??'';$('xf_h').value=xf.h??'';$('xf_m').value=xf.m??'';
+  for(let i=0;i<5;i++){$('xi_s'+i).value=xi.s[i]??'';$('xf_s'+i).value=xf.s[i]??'';} $('xi_s2').value=0; $('xf_s2').value=0;
+  $('xd').open=!!r.x;
+  // previous reading shown faintly inside each box
+  { const p=prevOf(curDate); let md=null; for(const d of DATES){ if(d>=curDate)break; const q=norm(eff(d)); if(done(q)&&q.m!=null)md=q.m; }
+    const old={f_c:p.c,f_h:p.h,f_m:md}; (p.s||[]).forEach((x,i)=>old['f_s'+i]=x);
+    ['f_c','f_s0','f_s1','f_s3','f_s4','f_h','f_m'].forEach(id=>$('o_'+id).textContent=old[id]==null?'':old[id]); }
+  $('emsg').textContent='';$('emsg').className='msg';
+  previewEntry();
 }
-function renderUsers(){
-  const L=$('usr_list'); L.innerHTML=users.map(u=>'<div class="urow" data-id="'+esc(u.id)+'"><span><b>'+esc(u.name)+'</b> – '+ROLES[u.role]+'</span>'+'<span><button class="btn sec" data-pin="'+esc(u.id)+'">PIN மாற்று</button> '+(u.role==='admin'?'':'<button class="btn sec" data-del="'+esc(u.id)+'">நீக்கு</button>')+'</span></div>').join('');
-  const ad=users.find(x=>x.role==='admin'); $('rc_note').textContent=ad&&ad.rc?'✓ தலைமை மீட்பு குறியீடு உள்ளது (புதிதாக உருவாக்கினால் பழையது செல்லாது).':'⚠ தலைமை மீட்பு குறியீடு இல்லை – கீழே உருவாக்கி எழுதி வைத்துக்கொள்ளுங்கள்.';
+const EORD=['f_c','f_s0','f_s1','f_s3','f_s4','f_h','f_m'];
+function liveCheck(){
+  $('dshow').textContent=curDate.split('-').reverse().join('/');
+  const r=readForm(), p=prevOf(curDate), old={f_c:p.c,f_h:p.h}; (p.s||[]).forEach((x,i)=>old['f_s'+i]=x);
+  let any=false;
+  EORD.forEach(id=>{ const el=$(id), o=old[id], v=el.value;
+    // while typing, wait until the whole number has as many digits as the old one
+    const typing=document.activeElement===el && String(Math.trunc(+v)).length<String(Math.trunc(+o)).length;
+    const low=!r.x && id!=='f_m' && v!=='' && o!=null && +v<o-0.011 && !typing;
+    el.classList.toggle('low',low); any=any||low; });
+  const u=$('dayu'), d=new Date(), today=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+  let units=null; if(r.x){ const c=compute({[curDate]:r}).get(curDate); if(c)units=c.E; } else if(r.c!=null&&p.c!=null&&r.c>=p.c-0.011)units=(r.c-p.c)*multOn(curDate);
+  u.hidden=!(any||units!=null); u.className=any?'bad':'';
+  u.textContent=any?'பழைய ரீடிங்கை விடக் குறைவு – சரிபார்க்கவும்':units==null?'':(curDate===today?'இன்று':curDate.split('-').reverse().join('/'))+': '+Math.round(units).toLocaleString('en-IN')+' Units';
+}
+EORD.forEach((id,n)=>{ const el=$(id), next=EORD[n+1]; el.setAttribute('enterkeyhint',next?'next':'done');
+  el.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); if(next)$(next).focus(); else el.blur(); } });
+  el.addEventListener('blur',()=>{ if(curDate)liveCheck(); }); });
+function previewEntry(){
+  liveCheck();
+  const form=readForm(); const over={[curDate]:form};
+  const cm=compute(over); const c=cm.get(curDate); const p=prevOf(curDate);
+  const box=$('prev');
+  const cell=(k,v)=>`<div class="calc"><small>${k}</small><b>${v}</b></div>`;
+  const pp=c?c.prev:p;
+  let h=cell('Initial kWhr',fmt(pp.c))+cell('Initial KVAH',fmt(pp.h))+pp.s.map((v,i)=>cell(`Initial C${i+1}`,fmt(v))).join('');
+  if(c){
+    h+=cell('Diff kWhr',fmt(c.D))+cell('kWhr Consumption',fmt(c.E))+cell('Up to date',fmt(c.F))
+     +cell('Diff KVAH',fmt(c.I))+cell('KVAH Consumption',fmt(c.J))+cell('Up to date',fmt(c.K))
+     +cell('PF',c.L==null?'–':fmt(c.L,3))+cell('MD',fmt(c.N))+mdCell(c.N)
+     +c.Y.map((v,i)=>cell(`Diff C${i+1}`,fmt(v))).join('')+c.AD.map((v,i)=>cell(`Consumption C${i+1}`,fmt(v))).join('')
+     +c.AI.map((v,i)=>cell(`Up to date C${i+1}`,fmt(v))).join('')
+     +cell('Total',fmt(c.AN))+cell('Main − Total',fmt(c.AO));
+  } else h+=`<div class="msg" style="grid-column:1/-1">எல்லா வெள்ளைக் கட்டங்களையும் நிரப்பினால் மீதி பச்சை மதிப்புகள் இங்கே தானாக வரும்.</div>`;
