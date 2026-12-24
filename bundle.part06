@@ -1,3 +1,32 @@
+"2026-12-05":{"c":3357.8,"h":3448.8,"m":0.521,"s":[556.34,557.82,0.0,1257.92,985.71]},
+"2026-12-06":{"c":3367.88,"h":3459.04,"m":0.521,"s":[557.91,559.4,0.0,1261.99,988.57]},
+"2026-12-07":{"c":3377.49,"h":3468.8,"m":0.521,"s":[559.63,560.83,0.0,1265.85,991.16]},
+"2026-12-08":{"c":3387.54,"h":3479.03,"m":0.521,"s":[561.21,562.53,0.0,1269.84,993.95]},
+"2026-12-09":{"c":3397.6,"h":3489.26,"m":0.522,"s":[562.84,564.01,0.0,1273.82,996.93]},
+"2026-12-10":{"c":3408.03,"h":3499.86,"m":0.522,"s":[564.6,565.74,0.0,1277.88,999.8]},
+"2026-12-11":{"c":3418.1,"h":3510.1,"m":0.522,"s":[566.2,567.35,0.0,1281.85,1002.68]},
+"2026-12-12":{"c":3428.62,"h":3520.91,"m":0.522,"s":[567.74,569.11,0.0,1285.94,1005.82]},
+"2026-12-13":{"c":3433.7,"h":3526.27,"m":0.522,"s":[568.86,569.75,0.0,1287.49,1007.58]},
+"2026-12-14":{"c":3443.29,"h":3535.99,"m":0.522,"s":[570.32,571.35,0.0,1291.27,1010.34]},
+"2026-12-15":{"c":3452.91,"h":3545.79,"m":0.522,"s":[571.5,572.77,0.0,1295.38,1013.25]},
+"2026-12-16":{"c":3462.9,"h":3555.94,"m":0.522,"s":[573.35,574.2,0.0,1299.19,1016.15]},
+"2026-12-17":{"c":3472.82,"h":3566.06,"m":0.522,"s":[574.95,575.64,0.0,1303.24,1018.94]},
+"2026-12-18":{"c":3483.5,"h":3576.95,"m":0.522,"s":[576.74,577.24,0.0,1307.33,1022.17]}
+},"profile":{"name":"P.M.P. Textiles Spinning Mills Limited","cno":"089094200131","tariff":"HT I","addr":"Thangam Nagar, Pagalpatti Post, Dharmapuri - 636 807","addr2":"22/1, 2nd Street, Thangam Colony, Anna Nagar West, Chennai - 600 040","email":"pmpstores@gmail.com","gstin":"33AAACP4346D1ZV","mobile":"9841014712","sd":1410,"sm":1410,"volt":"11 KV","meter":"Genus","circle":"Dharmapuri (0420)","mult":2000}}
+@@@FILE index.html@@@
+<title>Energy Monitoring System</title>
+<meta name="claude:search" content="Daily electricity meter reading log for 2026 with a main meter (kWhr, KVAH, MD) and five sub-meters C1 to C5. Enter the final readings in white cells; green cells such as difference, consumption, up to date and power factor calculate by themselves. Tamil interface, similar to an EB bill spreadsheet.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Noto+Sans+Tamil:wght@400;500;600&display=swap">
+<style>
+/* Layout: sticky top bar with 3 tabs; entry form as cards, month grid as a spreadsheet-like table. White = you type, green = calculated. */
+:root{
+  --bg:#eef1ee; --surface:#ffffff; --fg:#17211b; --muted:#5b6a61; --line:#cfd8d1;
+  --input:#ffffff; --input-line:#aab6ad; --calc:#cfe6bd; --calc-fg:#1d3a12; --calc-head:#b9d79f;
+  --accent:#1f6f43; --accent-fg:#ffffff; --warn:#b4441f; --head:#e2e8e3;
+  --font:'Noto Sans Tamil','Inter',system-ui,sans-serif; --num:'Inter','Noto Sans Tamil',system-ui,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
   --bg:#101512; --surface:#171e19; --fg:#e6ede8; --muted:#97a89d; --line:#2b372f;
   --input:#222c25; --input-line:#4a5a4f; --calc:#27432a; --calc-fg:#d3efc4; --calc-head:#315a36;
   --accent:#58b883; --accent-fg:#08210f; --warn:#f08a5d; --head:#1f2922; color-scheme:dark}}
@@ -102,38 +131,11 @@ body .smt button.tot small{display:inline}
 .sl p{margin:0;display:flex;justify-content:space-between;padding:9px 14px;border-top:1px solid #e3efe6;font-size:.95rem}
 .sl p span{color:#4b7a5c}.sl p b{color:#14532d}.sl p b.over{color:#c0392b}
 #ge_card,#wa_card{display:none !important}
-</style>
-<style>
-/* light-green redesign: home menu, top bar, banded card headings */
-:root{--bg:#e9f6e5;--surface:#ffffff;--fg:#12301a;--muted:#4f6a57;--line:#c5dec6;--input-line:#9dbda4;--calc:#d2efc5;--calc-fg:#173d12;--calc-head:#b6e2a6;--accent:#278a4c;--accent-fg:#ffffff;--head:#dcf0d8;--hero-a:#b9ecb0;--hero-b:#58c070;--hero-fg:#0c3a1a;--tile:#ffffff}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1812;--surface:#172219;--fg:#e4f2e6;--muted:#9bb5a1;--line:#2a3d2e;--input-line:#4b6652;--calc:#25472b;--calc-fg:#d3f0c8;--calc-head:#2f6038;--accent:#5cc884;--accent-fg:#072411;--head:#1d2c21;--hero-a:#2f6e44;--hero-b:#1f4f31;--hero-fg:#e7f8ea;--tile:#1b2a1f;color-scheme:dark}}
-:root[data-theme="dark"]{--bg:#0f1812;--surface:#172219;--fg:#e4f2e6;--muted:#9bb5a1;--line:#2a3d2e;--input-line:#4b6652;--calc:#25472b;--calc-fg:#d3f0c8;--calc-head:#2f6038;--accent:#5cc884;--accent-fg:#072411;--head:#1d2c21;--hero-a:#2f6e44;--hero-b:#1f4f31;--hero-fg:#e7f8ea;--tile:#1b2a1f;color-scheme:dark}
-body{background:var(--bg)}
-nav[role=tablist]{display:none}
-.legend{display:none}
-body[data-tab="entry"] .legend,body[data-tab="month"] .legend{display:flex}
-body[data-tab="home"] #banner{display:none}
-body[data-tab="home"] header{position:static;padding:4px 0 2px}
-body:not([data-tab="home"]) #statusline{display:none}
-body[data-tab="entry"] #banner,body[data-tab="entry"] .legend,body[data-tab="prof"] #banner{display:none}
-#statusline{margin:4px 0 6px;font-size:.75rem;color:var(--muted);text-align:center}
-#topbar{display:flex;align-items:center;gap:10px;background:linear-gradient(180deg,var(--hero-a),var(--hero-b));border-radius:0 0 18px 18px;padding:10px 12px;margin:0 0 8px}
-#topbar[hidden]{display:none}
-#topbar button{width:42px;height:42px;border-radius:50%;border:0;background:var(--surface);color:var(--accent);display:flex;align-items:center;justify-content:center;cursor:pointer;flex:none;padding:0}
-#topbar svg{width:24px;height:24px;fill:currentColor}
-#tb_title{flex:1;min-width:0;text-align:center;background:var(--surface);color:var(--fg);border-radius:999px;padding:6px 12px;font-weight:700;line-height:1.2}
-#tb_title small{display:block;font-weight:400;font-size:.72rem;color:var(--muted)}
-.card h2{background:linear-gradient(90deg,var(--hero-b),var(--hero-a));color:var(--hero-fg);padding:8px 12px;border-radius:10px;margin:-4px 0 12px}
-.card h2 .badge{background:rgba(255,255,255,.55);color:var(--hero-fg)}
-.card{border-radius:14px;box-shadow:0 1px 0 var(--line)}
-.btn{border-radius:12px;padding:11px 20px}
-nav button[aria-selected="true"]{background:var(--accent)}
-#home .hero{background:linear-gradient(160deg,var(--hero-a),var(--hero-b));border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:10px;align-items:center;text-align:center;color:var(--hero-fg)}
-.hero .ttl{display:flex;gap:10px;align-items:center;justify-content:center}
-.hero .ttl svg{width:48px;height:48px;fill:#ffd23f;stroke:#b8860b;stroke-width:.6}
-.hero .t1{font-size:1.5rem;font-weight:800;line-height:1.1}.hero .t2{font-size:1.5rem;font-weight:800;line-height:1.1;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.25)}
-.hero .pill{background:#ffe14d;color:#4a3a00;font-weight:700;border-radius:999px;padding:5px 14px;font-size:.85rem}
-.meter{width:150px;max-width:60%}
-#home .today{background:linear-gradient(160deg,var(--hero-b),var(--hero-a));color:var(--hero-fg);border-radius:16px;padding:12px 14px;margin:12px 0;display:flex;gap:12px;align-items:center}
-.today .big{font-size:1.9rem;font-weight:800;font-family:var(--num);font-variant-numeric:tabular-nums;line-height:1.1}
-.today .sm{font-size:.9rem;font-weight:600}
+[hidden]{display:none!important}
+
+body[data-tab="home"]{padding:0!important;margin:0!important;background:#fff}
+body[data-tab="home"] header,body[data-tab="home"] #alert{display:none!important}
+#home{--u:calc(min(100vw,480px)/1024);max-width:480px;margin:0 auto;background:#fff;color:#0c1f55;padding-bottom:calc(var(--u)*24);line-height:1.15;font-weight:700}
+#home svg{fill:currentColor;flex:none}
+#home button{font:inherit;cursor:pointer;color:inherit}
+.htop{display:flex;align-items:center;background:linear-gradient(180deg,#0b5c1c,#138a2b);color:#fff;padding:calc(var(--u)*14) calc(var(--u)*30) calc(var(--u)*22) calc(var(--u)*46);gap:calc(var(--u)*30);min-height:calc(var(--u)*150);box-sizing:border-box}
