@@ -1,91 +1,141 @@
-function parseDate(s){ const m=/^\s*(\d{1,2})\s*[-\/.]\s*(\d{1,2})\s*[-\/.]\s*(\d{2,4})\s*$/.exec(String(s||'')); if(!m)return null; let y=+m[3]; if(y<100)y+=2000; return y+'-'+String(+m[2]).padStart(2,'0')+'-'+String(+m[1]).padStart(2,'0'); }
-function addDays(iso,n){ const d=new Date(iso+'T00:00:00Z'); d.setUTCDate(d.getUTCDate()+n); return d.toISOString().slice(0,10); }
-const num=v=>typeof v==='number'&&isFinite(v);
-function evalCols(cols){
-  const out=[]; let prevC=null;
-  const sorted=[...cols].sort((a,b)=>(parseDate(a.date)||'').localeCompare(parseDate(b.date)||''));
-  sorted.forEach(c=>{
-    const o={col:c,issues:[],key:null,st:'bad',rec:null}; out.push(o);
-    const dt=parseDate(c.date); if(!dt){ o.issues.push('தேதி படிக்க முடியவில்லை'); return; }
-    o.key=addDays(dt,-1);
-    if(!DATES.includes(o.key)){ o.issues.push('தேதி 2026 அட்டவணைக்கு வெளியே'); return; }
-    ['c','c1','c2','c3','c4','c5','kvah'].forEach(n=>{ if(!num(c[n]))o.issues.push(n.toUpperCase()+' படிக்க முடியவில்லை'); });
-    const md=Array.isArray(c.md)?c.md.filter(num):[]; if(!md.length)o.issues.push('MD படிக்க முடியவில்லை');
-    if(!o.issues.length){
-      if(Math.abs(c.c3)>0.01)o.issues.push('C3 பூஜ்யமாக இல்லை');
-      const s1=c.c1+c.c2+c.c3+c.c4+c.c5; o.gap=(c.c-s1)*MULT; o.warn=Math.abs(o.gap)>40; if(Math.abs(s1-c.c)>0.1)o.issues.push(`C1..C5 கூட்டு ${s1.toFixed(2)} ≠ மொத்தம் ${c.c}`);
-      const s2=c.k1+c.k2+c.k3+c.k4+c.k5; if(['k1','k2','k3','k4','k5'].every(n=>num(c[n]))&&Math.abs(s2-c.kvah)>0.1)o.issues.push(`kVAh Slot கூட்டு ${s2.toFixed(2)} ≠ மொத்தம் ${c.kvah}`);
-      if(c.kvah<c.c-0.1)o.issues.push('kVAh குறைவு (kWh-ஐ விட)');
-      if(prevC!=null&&c.c<prevC-0.011)o.issues.push('முந்தைய நெடுவரிசையை விட kWh குறைவு');
-    }
-    if(num(c.c))prevC=c.c;
-    if(o.issues.length)return;
-    o.rec={c:c.c,h:c.kvah,m:Math.max(...md),s:[c.c1,c.c2,c.c3,c.c4,c.c5]};
-    const st=norm(eff(o.key));
-    if(done(st)&&!st.x){ const same=Math.abs(st.c-o.rec.c)<=0.011&&Math.abs(st.h-o.rec.h)<=0.011&&Math.abs(st.m-o.rec.m)<=0.0015&&st.s.every((v,i)=>Math.abs(v-o.rec.s[i])<=0.011); o.st=same?'same':'mismatch'; }
-    else if(done(st)&&st.x){ o.st='same'; }
-    else { const p=prevOf(o.key); if(o.rec.c<p.c-0.011||o.rec.h<p.h-0.011||o.rec.s.some((v,i)=>v<p.s[i]-0.011))o.issues.push('முந்தைய நாள் ரீடிங்கை விடக் குறைவு'); else o.st='new'; if(o.issues.length)o.st='bad'; }
+      <label>Gemini API Key<input type="text" id="ge_key" autocomplete="off"></label>
+      <label>Model<input type="text" id="ge_model" placeholder="gemini-2.5-flash"></label>
+    </div>
+    <p class="note"><label style="flex-direction:row;gap:8px;align-items:center"><input type="checkbox" id="ge_auto"> எல்லாம் சரியாக இருந்தால் தானாகவே சேர் (இல்லையெனில் சரிபார்த்து "சேர்" அழுத்தவும்)</label></p>
+  </div>
+  <div class="card" id="wa_card" hidden><h2>WhatsApp படம் <span class="badge">Share முறை</span></h2>
+    <p class="note" style="margin:0 0 8px">WhatsApp "EB Reading" குழுவில் படத்தை தொட்டு Share (பகிர்) → <b>PMP EB Reading</b> ஆப்பைத் தேர்ந்தெடுக்கவும். ஆப் திறந்து படத்தைக் காட்டும்.</p>
+    <div class="row"><button class="btn" id="wa_check">புதிய படங்களை சோதி</button><button class="btn sec" id="wa_rep">கடைசி ரிப்போர்ட்</button></div>
+    <div class="row"><label>அல்லது கேலரியிலிருந்து படத்தை தேர்வு செய்<input type="file" accept="image/*" id="wa_file"></label></div>
+    <p class="msg" id="wa_state"></p><div id="wa_log" class="note"></div>
+  </div>
+  <div class="card" id="bk_card"><h2>காப்பு / மீட்பு (JSON)</h2>
+    <div class="row"><button class="btn sec" id="ex_btn">ஏற்றுமதி</button><button class="btn sec" id="im_btn">இறக்குமதி</button></div>
+    <textarea id="ex_txt" rows="4" style="width:100%;font-size:.75rem"></textarea>
+  </div>
+</section>
+<div id="rv" class="wrap"></div>
+<div id="login"><div class="box" id="lg_box"></div></div>
+</div>
+
+<script>
+let MULT=2000, profile={}, dbH=null, navigated=false, bills={};
+const EMN=['January','February','March','April','May','June','July','August','September','October','November','December'];
+const MN=['ஜனவரி','பிப்ரவரி','மார்ச்','ஏப்ரல்','மே','ஜூன்','ஜூலை','ஆகஸ்ட்','செப்டம்பர்','அக்டோபர்','நவம்பர்','டிசம்பர்'];
+const $=id=>document.getElementById(id);
+const FIELDS=['c','h','m','s0','s1','s2','s3','s4'];
+const XI=['xi_c','xi_h','xi_s0','xi_s1','xi_s2','xi_s3','xi_s4'], XF=['xf_c','xf_h','xf_m','xf_s0','xf_s1','xf_s2','xf_s3','xf_s4'];
+const XLAB={xi_c:'தொடக்கம் kWhr',xi_h:'தொடக்கம் KVAH',xi_s0:'தொடக்கம் C1',xi_s1:'தொடக்கம் C2',xi_s2:'தொடக்கம் C3',xi_s3:'தொடக்கம் C4',xi_s4:'தொடக்கம் C5',
+ xf_c:'Final kWhr',xf_h:'Final KVAH',xf_m:'MD',xf_s0:'Final C1',xf_s1:'Final C2',xf_s2:'Final C3',xf_s3:'Final C4',xf_s4:'Final C5'};
+document.addEventListener('DOMContentLoaded',()=>{});
+let seed={opening:{c:0,h:0,s:[0,0,0,0,0]},days:{}}, edits={}, dbRef=null, calc=new Map();
+
+function OPEN(){ const o=profile.open; if(o&&o.c!=null&&o.h!=null&&(o.s||[]).length===5&&o.s.every(v=>v!=null))return {c:o.c,h:o.h,s:[...o.s]}; return {c:seed.opening.c,h:seed.opening.h,s:[...seed.opening.s]}; }
+const sanMD=()=>profile.sm>0?profile.sm:null;
+const mdCell=n=>sanMD()&&n>sanMD()?`<div class="calc over"><small style="color:#fff">Sanctioned MD ${fmt(sanMD())}</small>மீறியது +${fmt(n-sanMD())}</div>`:'';
+const r6=x=>Math.round(x*1e6)/1e6;
+const fmt=(x,d=2)=>x==null||isNaN(x)?'–':Number(r6(x)).toLocaleString('en-IN',{maximumFractionDigits:d,minimumFractionDigits:0});
+function eff(d){ return edits[d]!==undefined?edits[d]:seed.days[d]; }
+const normB=r=>r?{c:r.c??null,h:r.h??null,m:r.m??null,s:[0,1,2,3,4].map(i=>(r.s||[])[i]??null)}:null;
+const normI=i=>i?{c:i.c??null,h:i.h??null,s:[0,1,2,3,4].map(k=>(i.s||[])[k]??null)}:null;
+const norm=r=>{ if(!r)return null; const o=normB(r); o.x=r.x&&r.x.f?{i:normI(r.x.i),f:normB(r.x.f)}:null; return o; };
+const done=r=>r&&r.c!=null&&r.h!=null&&r.m!=null&&r.s.every(v=>v!=null);
+const todayStr=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');};
+const TODAY=todayStr();
+const Y0=2026,NYR=Math.max(1,+TODAY.slice(0,4)-Y0+1);
+const CURMI=Math.max(0,(+TODAY.slice(0,4)-Y0)*12+(+TODAY.slice(5,7)-1));
+const mi=k=>(+k.slice(0,4)-Y0)*12+(+k.slice(5,7)-1);
+const bk=mo=>(Y0+Math.floor(mo/12))+'-'+String(mo%12+1).padStart(2,'0');
+const allDates=()=>{const a=[];for(let y=Y0;y<Y0+NYR;y++)for(let m=0;m<12;m++){const n=new Date(y,m+1,0).getDate();for(let d=1;d<=n;d++)a.push(`${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`);}return a;};
+const DATES=allDates();
+
+// Same rules as the Excel sheet: initial = previous day's final; diff=MAX(0,final-initial); consumption=diff*2000;
+// "up to date" restarts every month; PF=MAX(0,kWhr consumption/KVAH consumption); MD*2000; Total=sum of C1..C5 up-to-date; Total difference=Main up-to-date - Total.
+// a changed CT×PT multiplier applies from its date only; earlier readings keep the old one
+function multOn(date){ const h=profile.mh; let e=null; if(h&&h.length){ h.forEach(x=>{ if(x.from<=date)e=x; }); e=e||h[0]; } return e?e.v:MULT; }
+function askDate(){
+  return new Promise(done=>{
+    const d=document.createElement('div'); d.className='rpop';
+    d.innerHTML=`<div><h2>Multiplier மாற்றம்</h2><p>இந்தப் புதிய Multiplier எந்தத் தேதியிலிருந்து?</p><input type="date" id="md_d" min="${Y0}-01-01" max="${TODAY}" value="${TODAY}" style="width:100%;font-size:1.1rem;padding:10px;box-sizing:border-box"><p class="note">அந்தத் தேதி ரீடிங்கிலிருந்து புதிய Multiplier. அதற்கு முந்தைய நாட்களின் கணக்கு மாறாது.</p><button class="btn" id="md_ok">சேமி</button><button class="btn sec" id="md_no">ரத்து</button></div>`;
+    document.body.appendChild(d);
+    d.querySelector('#md_ok').onclick=()=>{ const v=d.querySelector('#md_d').value; if(!v||v>TODAY)return; d.remove(); done(v); };
+    d.querySelector('#md_no').onclick=()=>{ d.remove(); done(null); };
   });
+}
+function compute(over){
+  const out=new Map(); let p=OPEN(); let curM=-1,acc=null;
+  const step=(key,mo,r,iv,extra)=>{
+    if(mo!==curM){curM=mo;acc={F:0,K:0,AI:[0,0,0,0,0]};}
+    const q=iv?{c:iv.c??p.c,h:iv.h??p.h,s:p.s.map((v,i)=>iv.s[i]??v)}:p;
+    const D=Math.max(0,r.c-q.c), I=Math.max(0,r.h-q.h), Y=r.s.map((v,i)=>Math.max(0,v-q.s[i]));
+    const M=multOn(key.slice(0,10)), E=D*M,J=I*M,AD=Y.map(v=>v*M);
+    acc.F+=E;acc.K+=J;AD.forEach((v,i)=>acc.AI[i]+=v);
+    const AN=acc.AI.reduce((a,b)=>a+b,0);
+    out.set(key,{prev:q,r,extra,D,E,F:acc.F,I,J,K:acc.K,L:J===0?null:Math.max(0,E/J),N:r.m*M,Y,AD,AI:[...acc.AI],AN,AO:acc.F-AN});
+    p={c:r.c,h:r.h,s:[...r.s]};
+  };
+  for(const d of DATES){
+    const r=norm(over&&over[d]!==undefined?over[d]:eff(d));
+    if(!done(r)) continue;
+    const mo=mi(d);
+    if(r.x&&done(r.x.f)) step(d+'x',mo,r.x.f,r.x.i,true);
+    step(d,mo,r,null,false);
+  }
   return out;
 }
-function lastDone(){ for(let i=DATES.length-1;i>=0;i--){ const r=norm(eff(DATES[i])); if(done(r)){ const f=r.x&&done(r.x.f)?r.x.f:r; return {d:DATES[i],c:f.c,h:f.h,s:f.s}; } } return null; }
+function prevOf(date,over){ // initial reading for any date = last complete day before it
+  let p=OPEN();
+  for(const d of DATES){ if(d>=date)break; const r=norm(over&&over[d]!==undefined?over[d]:eff(d)); if(done(r)){ if(r.x&&done(r.x.f))p={c:r.x.f.c,h:r.x.f.h,s:[...r.x.f.s]}; p={c:r.c,h:r.h,s:[...r.s]}; } }
+  return p;
+}
 
-/* ---------- daily report for WhatsApp ---------- */
-function reportText(key){
-  const c=calc.get(key); if(!c)return '';
-  const dd=key.slice(8,10)+'-'+key.slice(5,7)+'-'+key.slice(0,4), mo=mi(key);
-  const ks=[...calc.keys()].filter(k=>mi(k)===mo&&k<=key+'x'); const mdm=Math.max(...ks.map(k=>calc.get(k).N));
-  const pfm=c.K?c.F/c.K:null;
-  const f=(x,d=2)=>x==null||isNaN(x)?'–':Number(x).toLocaleString('en-IN',{maximumFractionDigits:d,minimumFractionDigits:d});
-  return `*${profile.name||'EB Reading'}*\nEB ரீடிங் – ${dd}\n\n`+
-   `⚡ இன்றைய kWh: ${f(c.E)}\n`+
-   `🔌 இன்றைய kVAh: ${f(c.J)}\n`+
-   `📈 இன்றைய MD: ${f(c.N)} kVA\n`+
-   `📊 PF (இன்று): ${c.L==null?'–':f(c.L,3)}\n\n`+
-   `🗓 ${MN[mo%12]} 1 முதல் ${dd.slice(0,2)} வரை (Monthly Updated):\n`+
-   `• Main − Total வேறுபாடு: ${f(c.AO,0)} யூனிட்\n• kWh மொத்தம்: ${f(c.F)}\n• kVAh மொத்தம்: ${f(c.K)}\n• PF (மாதம்): ${pfm==null?'–':f(pfm,3)}\n• அதிகபட்ச MD (மாதம்): ${f(mdm)} kVA`+
-   (profile.sm&&mdm>profile.sm?`\n🚨 எச்சரிக்கை: MD ${f(mdm)} > Sanction ${f(profile.sm,0)} kVA!`:'');
+/* ---------- persistence: db capability (shared, durable) with local fallback ---------- */
+async function initStore(){
+  let db=null; try{ db=await claude.use('db'); }catch(e){}
+  if(db){
+    dbRef=db.collection('readings'); dbH=db;
+    db.collection('settings').doc('profile').onSnapshot(sn=>{ profile=sn.exists?(sn.data()||{}):{}; applyProfile(); },()=>{});
+    db.collection('bills').onSnapshot(sn=>{ const b={}; sn.docs.forEach(d=>b[d.id]=d.data()); bills=b; if(!$('bill').hidden)fillBill(false); },()=>{});
+    dbRef.onSnapshot(snap=>{
+      const e={}; snap.docs.forEach(s=>{const v=s.data(); e[s.id]=v.deleted?null:{c:v.c??null,h:v.h??null,m:v.m??null,s:v.s||[]};});
+      edits=e; $('status').textContent='சேமிப்பு: ஆன்லைன் ✓'; refreshAll(true);
+    },()=>{$('status').textContent='சேமிப்பு பிழை – உலாவியில் மட்டும்'; localLoad();});
+    setTimeout(()=>{ if($('status').textContent==='ஏற்றுகிறது…'){ $('status').textContent='சேமிப்பு தயாராகவில்லை – உலாவியில் மட்டும்'; localLoad(); } },10000);
+  } else { $('status').textContent='சேமிப்பு: உலாவியில் மட்டும்'; localLoad(); }
 }
-function showReport(key){
-  const t=reportText(key); if(!t)return; const box=$('rv');
-  box.innerHTML=`<div class="card"><h2>இன்றைய ரிப்போர்ட் – WhatsApp-க்கு</h2><textarea id="rp_t" rows="12" style="width:100%" readonly></textarea><div class="row"><button class="btn" id="rp_wa">WhatsApp-ல் அனுப்பு</button><button class="btn sec" id="rp_cp">நகலெடு</button><button class="btn sec" id="rp_x">மூடு</button></div><p class="note">WhatsApp திறக்கும்; அனுப்பு (Send) பட்டனை ஒருமுறை அழுத்தினால் போதும்.</p></div>`;
-  $('rp_t').value=t;
-  $('rp_wa').onclick=()=>{ let n=String(profile.mobile||'').replace(/\D/g,''); if(n.length===10)n='91'+n; const u=(n?'https://wa.me/'+n:'https://wa.me/')+'?text='+encodeURIComponent(t); if(NATIVE)call('openUrl',{url:u}); else window.open(u,'_blank'); };
-  $('rp_cp').onclick=()=>{ $('rp_t').select(); try{ navigator.clipboard.writeText(t); }catch(e){ document.execCommand('copy'); } };
-  $('rp_x').onclick=()=>{ box.innerHTML=''; };
+function localLoad(){ try{ profile=JSON.parse(localStorage.getItem('eb26p')||'{}'); }catch(e){profile={};} try{ bills=JSON.parse(localStorage.getItem('eb26b')||'{}'); }catch(e){bills={};} try{ edits=JSON.parse(localStorage.getItem('eb26')||'{}'); }catch(e){edits={};} applyProfile(); }
+async function saveRec(date,rec){
+  if(!allowSave(date,rec))return false;
+  edits[date]=rec; // null record = deleted
+  if(dbRef){ try{ await dbRef.doc(date).set(rec?{...rec,s:rec.s}:{deleted:true}); }catch(e){ $('status').textContent='சேமிக்க முடியவில்லை'; } }
+  else localSave('e',date);
+  refreshAll(false); return true;
 }
-let lastWrongSent=null;
-function pushLast(){}
-function wrongText(o){ return `ரீடிங் தவறாக உள்ளது (${o.col.date||'?'}) – ${o.issues[0]||'படிக்க முடியவில்லை'}. தயவு செய்து சரியான ரீடிங் படத்தை மீண்டும் அனுப்பவும். / Reading is wrong, please resend.`; }
-function addLog(lines){ const e=$('wa_log'); if(!e)return; lines.forEach(l=>{ const p=document.createElement('div'); p.textContent=new Date().toLocaleString()+' – '+l; e.prepend(p); }); }
-async function applyCols(list){ for(const o of list){ await saveRec(o.key,o.rec); } pushLast(); if(list.length)showReport(list[list.length-1].key); }
-/* returns a promise resolved with true when the image is finished with (applied / replied / dismissed) */
-function showReview(cols,fromWa){ return new Promise(async res=>{
-  const ev=evalCols(cols); const box=$('rv'); const last=ev[ev.length-1];
-  const news=ev.filter(o=>o.st==='new'), bad=ev.filter(o=>o.st==='bad'), mis=ev.filter(o=>o.st==='mismatch');
-  const lastBad=last&&last.st==='bad';
-  if(lastBad){ const txt=wrongText(last); addLog(['ரீடிங் தவறு: '+txt]);
-    box.innerHTML=`<div class="card" style="border:2px solid var(--warn)"><h2 style="color:var(--warn)">ரீடிங் தவறு – சேர்க்கப்படவில்லை</h2><p>${esc(last.col.date||'')}: ${last.issues.map(esc).join('; ')}</p><p class="note">இந்த ரீடிங் பதிவு செய்யப்படவில்லை. கீழே உள்ள பட்டனை அழுத்தி WhatsApp-ல் "EB Reading" குழுவைத் தேர்ந்தெடுத்து Send அழுத்தவும்.</p><textarea rows="3" style="width:100%" readonly>${esc(txt)}</textarea><div class="row"><button class="btn" id="rv_wa">WhatsApp குழுவுக்கு அனுப்பு</button><button class="btn sec" id="rv_x">மூடு</button></div></div>`;
-    $('rv_wa').onclick=()=>{ if(NATIVE)call('shareText',{text:txt}); };
-    $('rv_x').onclick=()=>{ box.innerHTML=''; res(true); }; return; }
-  const auto=cfg.auto&&news.length&&!mis.length&&!bad.length&&!news.some(o=>o.warn);
-  if(auto){ await applyCols(news); addLog(['தானாக சேர்க்கப்பட்டது: '+news.map(o=>o.key).join(', ')]); res(true); return; }
-  if(!news.length&&!mis.length&&!bad.length){ addLog(['படத்தில் புதிய ரீடிங் இல்லை (எல்லாம் ஏற்கனவே உள்ளது)']); box.innerHTML=''; res(true); return; }
-  const rows=ev.map((o,i)=>{ const c=o.col, lab={new:'புதியது',same:'ஏற்கனவே சரி',mismatch:'வேறுபாடு!',bad:'தவறு'}[o.st];
-    return `<tr><td>${o.st==='new'?`<input type="checkbox" data-i="${i}" checked>`:''}</td><td>${esc(c.date||'?')}<br><small>${o.key||''}</small></td><td>${esc(lab)}</td><td style="text-align:left;white-space:normal">C ${c.c} · ${[c.c1,c.c2,c.c3,c.c4,c.c5].join(' / ')} · kVAh ${c.kvah} · MD ${o.rec?o.rec.m:''}${o.issues.length?'<br><b style="color:var(--warn)">'+o.issues.map(esc).join('; ')+'</b>':''}${o.gap!=null&&o.st!=='bad'?`<br><span class="note">Main − Total வேறுபாடு: <b>${(Math.round(o.gap*10)/10)} யூனிட்</b> – ${o.warn?'<b style="color:var(--warn)">±40 வரம்புக்கு மேல், சரிபார்க்கவும்</b>':'அனுமதிக்கப்பட்ட வரம்பு (±40); அடுத்த நாள் தானாக சரியாகும்'}</span>`:''}${o.st==='mismatch'?'<br><span class="note">ஷீட்டில்: '+esc(JSON.stringify(norm(eff(o.key)).s))+'</span>':''}</td></tr>`; }).join('');
-  box.innerHTML=`<div class="card"><h2>படத்திலிருந்து படித்தவை – சரிபார்க்கவும்</h2><div class="tw"><table><tbody>${rows}</tbody></table></div><div class="row"><button class="btn" id="rv_ok">தேர்ந்தவற்றை சேர்</button><button class="btn sec" id="rv_no">ரத்து</button></div></div>`;
-  $('rv_ok').onclick=async()=>{ const pick=[...box.querySelectorAll('input[data-i]:checked')].map(x=>ev[+x.dataset.i]); await applyCols(pick); if(!pick.length)box.innerHTML=''; res(true); };
-  $('rv_no').onclick=()=>{ box.innerHTML=''; res(true); };
-}); }
-async function processImage(b64){
-  if(!cfg.gKey)return null;
-  $('wa_state').textContent='படத்தை படிக்கிறது…';
-  const g=await call('gemini',{key:cfg.gKey,model:cfg.gModel||'gemini-2.5-flash',prompt:PROMPT,b64});
-  $('wa_state').textContent='';
-  if(g.error){ addLog(['Gemini பிழை: '+g.error]); return null; }
-  const j=parseJ(g.text); if(!j||!Array.isArray(j.columns)||!j.columns.length){ addLog(['படத்தில் இருந்து தரவு எடுக்க முடியவில்லை']); return null; }
-  return j.columns;
+
+/* ---------- profile ---------- */
+const PTXT=['name','cno','tariff','addr','addr2','email','gstin','mobile','volt','meter','circle'];
+function fillProfile(force){
+  const set=(id,v)=>{ const e=$(id); if(force||document.activeElement!==e)e.value=v??''; };
+  PTXT.forEach(k=>set('p_'+k,profile[k])); set('p_sd',profile.sd); set('p_sm',profile.sm); set('p_mult',profile.mult??MULT);
+  ['ind','peak','night','dem','min','tax','rent','sgt'].forEach(k=>set('q_'+k,RT(k))); set('q_levy',RT('levy')); set('q_ps',RT('ps')); set('q_ns',RT('ns'));
+  const o=OPEN(); set('p_o_c',o.c); set('p_o_h',o.h); o.s.forEach((v,i)=>set('p_o_s'+i,v));
 }
-const MFIELDS=[['date','தேதி (dd-mm-yy)','text'],['c','kWh மொத்தம் (C)'],['c1','C1'],['c2','C2'],['c4','C4'],['c5','C5'],['kvah','kVAh மொத்தம்'],['k1','kVAh C1'],['k2','kVAh C2'],['k4','kVAh C4'],['k5','kVAh C5'],['m0','MD 1'],['m1','MD 2'],['m2','MD 3'],['m3','MD 4'],['m4','MD 5'],['m5','MD 6']];
-function manualEntry(b64){ return new Promise(res=>{ const box=$('rv');
-  box.innerHTML=`<div class="card"><h2>புதிய படம் – ரீடிங்கை பார்த்து உள்ளிடவும்</h2><img src="data:image/jpeg;base64,${b64}" style="max-width:100%;border:1px solid var(--line);border-radius:6px"><p class="note">படத்தில் <b>கடைசி (வலப்புறம்)</b> நெடுவரிசையின் எண்களை உள்ளிடவும். கூட்டுத்தொகை சரிபார்ப்பு தானாக நடக்கும்; தவறு என்றால் சேர்க்காது.</p><div class="grid w">${MFIELDS.map(f=>`<label>${f[1]}<input id="mf_${f[0]}" type="${f[2]||'number'}" step="any" inputmode="decimal"></label>`).join('')}</div><div class="row"><button class="btn" id="mf_ok">சரிபார்</button><button class="btn sec" id="mf_no">படத்தை நீக்கு</button></div></div>`;
+function updateBanner(){
+  const b=$('banner'); const parts=[];
+  if(profile.name)parts.push(`<b>${esc(profile.name)}</b>`);
+  if(profile.cno)parts.push('சேவை எண் '+esc(profile.cno));
+  { const sdv=profile.sd||profile.sm; if(sdv)parts.push('Sanctioned Demand <b>'+fmt(sdv)+' KVA</b>'); }
+  b.innerHTML=parts.length?parts.join(' · '):'நிறுவன விவரம் இன்னும் உள்ளிடப்படவில்லை – "நிறுவன விவரம்" தாவலில் சேர்க்கவும்.';
+}
+const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let profUnlocked=false;
+function profLockInfo(){
+  if(!NATIVE)return {locked:false};
+  if(roleOf()!=='admin')return {locked:true,mode:'view',why:'🔒 நிறுவன விவரத்தைத் தலைமை (Admin) மட்டுமே மாற்றலாம். இங்கே பார்க்க மட்டும்.'};
+  if(!profile.savedAt)return {locked:false,mode:'first'};
+  if(profUnlocked)return {locked:false,mode:'open'};
+  return {locked:true,mode:'pin',why:'🔒 மாற்ற, கீழே உங்கள் (தலைமை) உள்நுழைவு PIN-ஐ உள்ளிட்டுத் திறக்கவும்.'};
+}
+function renderProfView(){
+  const pv=$('profview'); const adm=roleOf()==='admin'||!NATIVE; document.body.classList.toggle('nonadmin',!adm); pv.hidden=adm; if(adm)return;
+  const kv=(k,v)=>v==null||v===''?'':'<div class="kv"><span>'+k+'</span><b>'+v+'</b></div>';
