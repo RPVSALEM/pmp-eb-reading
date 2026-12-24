@@ -1,25 +1,25 @@
   const cmp=v=>{v=Number(v)||0; return v>=1e5?(v/1e5).toFixed(2)+' L':fmt(v,0);};
   const ICON=['❄️','💝','🌸','☀️','🌞','🌧️','🌦️','🌻','🍂','🪔','🌫️','🎄'];
-  let t=''; for(let m=0;m<12&&Y*12+m<=CURMI;m++){ const x=ry[m]; t+=`<button type="button" data-m="${m}" class="${x?'':'off'} ${SS.m===m?'on':''}"><span class="i">${ICON[m]}</span><b>${['ஜன','பிப்','மார்','ஏப்','மே','ஜூன்','ஜூலை','ஆக','செப்','அக்','நவ','டிச'][m]}</b><small>${x?cmp(x.E):'–'}</small></button>`; }
+  let t=''; for(let m=0;m<12&&Y*12+m<=CURMI;m++){ const x=ry[m]; t+=`<button type="button" data-m="${m}" class="${x?'':'off'} ${SS.m===m?'on':''}"><span class="i">${ICON[m]}</span><b>${EMN[m].slice(0,3)}</b><small>${x?cmp(x.E):'–'}</small></button>`; }
   const ty=R.reduce((a,x)=>a+x.E,0);
-  t+=`<button type="button" data-m="T" class="tot ${SS.m==='T'?'on':''}"><span class="i">📊</span><b>வருடத்தின் மொத்தம்</b><small>${R.length?cmp(ty)+' Units':'–'}</small></button>`;
+  t+=`<button type="button" data-m="T" class="tot ${SS.m==='T'?'on':''}"><span class="i">📊</span><b>Year Total</b><small>${R.length?cmp(ty)+' Units':'–'}</small></button>`;
   $('smt').innerHTML=t;
   $('smt').querySelectorAll('button').forEach(b=>b.onclick=()=>{SS.m=b.dataset.m==='T'?'T':+b.dataset.m; buildSummary();});
   let d='';
   const card=(l,v,c)=>`<div><span>${l}</span><b${c?` class="${c}"`:''}>${v}</b></div>`;
   let x=null,title='';
   if(SS.m==='T'){ if(R.length){ const q=k=>R.reduce((a,z)=>a+z[k],0), ai=[0,1,2,3,4].map(i=>R.reduce((a,z)=>a+z.AI[i],0));
-      x={days:q('days'),E:q('E'),J:q('J'),PF:q('J')?q('E')/q('J'):null,MD:Math.max(...R.map(z=>z.MD)),AI:ai,AN:q('AN'),AO:q('AO'),open:R[0].open,close:R[R.length-1].close,oc:R[0].oc,cc:R[R.length-1].cc}; } title=(Y0+Y)+' – வருடத்தின் மொத்தம்'; }
-  else { x=ry[SS.m]||null; title=MN[SS.m]+' '+(Y0+Y); }
-  if(!x){ d=`<div class="sdt">${title}</div><p class="note">இந்தக் காலத்துக்கு ரீடிங் இல்லை.</p>`; }
+      x={days:q('days'),E:q('E'),J:q('J'),PF:q('J')?q('E')/q('J'):null,MD:Math.max(...R.map(z=>z.MD)),AI:ai,AN:q('AN'),AO:q('AO'),open:R[0].open,close:R[R.length-1].close,oc:R[0].oc,cc:R[R.length-1].cc}; } title=(Y0+Y)+' – Year Total'; }
+  else { x=ry[SS.m]||null; title=EMN[SS.m]+' '+(Y0+Y); }
+  if(!x){ d=`<div class="sdt">${title}</div><p class="note">No readings for this period.</p>`; }
   else {
     const over=sanMD()&&x.MD>sanMD();
     const row=(l,v,c)=>`<p><span>${l}</span><b${c?` class="${c}"`:''}>${v}</b></p>`;
     d=`<div class="sdt">${title}</div>`+
-      `<div class="sl"><h4>பொது</h4>`+row('நாட்கள்',x.days)+row('Units',fmt(x.E))+row('KVAH',fmt(x.J))+row('Power Factor',x.PF==null?'–':fmt(x.PF,3))+row('Max MD',fmt(x.MD)+' KVA'+(sanMD()?` (${Math.round(x.MD/sanMD()*100)}%)`:''),over?'over':'')+`</div>`+
-      `<div class="sl"><h4>துணை மீட்டர் Units</h4>`+[0,1,3,4].map(i=>row('C'+(i+1),fmt(x.AI[i]))).join('')+row('மொத்தம் (C1+C2+C4+C5)',fmt(x.AN))+row('வேறுபாடு (Main − Total)',fmt(Math.round(x.AO)||0))+`</div>`+
-      `<div class="sl"><h4>Slot வாரியாக</h4>`+row('Peak (C1+C2)',fmt(sI(x.AI,PK)))+row('Normal',fmt(sI(x.AI,NM)))+row('Night',fmt(sI(x.AI,NI)))+`</div>`;
-    if(SS.m==='T'){ d+=`<div class="sdt" style="font-size:.95rem">மாதவாரி Units</div><div class="tw"><table class="sum"><thead><tr><th>மாதம்</th><th>நாட்கள்</th><th>Units</th><th>KVAH</th><th>PF</th></tr></thead><tbody>`+R.map(z=>`<tr><td class="l">${MN[z.mo%12]}</td><td>${z.days}</td><td class="g">${fmt(z.E)}</td><td class="g">${fmt(z.J)}</td><td class="g">${z.PF==null?'–':fmt(z.PF,3)}</td></tr>`).join('')+`</tbody></table></div>`; }
+      `<div class="sl"><h4>General</h4>`+row('Days',x.days)+row('Units',fmt(x.E))+row('KVAH',fmt(x.J))+row('Power Factor',x.PF==null?'–':fmt(x.PF,3))+row('Max MD',fmt(x.MD)+' KVA'+(sanMD()?` (${Math.round(x.MD/sanMD()*100)}%)`:''),over?'over':'')+`</div>`+
+      `<div class="sl"><h4>Sub Meter Units</h4>`+[0,1,3,4].map(i=>row('C'+(i+1),fmt(x.AI[i]))).join('')+row('Total (C1+C2+C4+C5)',fmt(x.AN))+row('Difference (Main − Total)',fmt(Math.round(x.AO)||0))+`</div>`+
+      `<div class="sl"><h4>Slot-wise</h4>`+row('Peak (C1+C2)',fmt(sI(x.AI,PK)))+row('Normal',fmt(sI(x.AI,NM)))+row('Night',fmt(sI(x.AI,NI)))+`</div>`;
+    if(SS.m==='T'){ d+=`<div class="sdt" style="font-size:.95rem">Monthly Units</div><div class="tw"><table class="sum"><thead><tr><th>Month</th><th>Days</th><th>Units</th><th>KVAH</th><th>PF</th></tr></thead><tbody>`+R.map(z=>`<tr><td class="l">${EMN[z.mo%12]}</td><td>${z.days}</td><td class="g">${fmt(z.E)}</td><td class="g">${fmt(z.J)}</td><td class="g">${z.PF==null?'–':fmt(z.PF,3)}</td></tr>`).join('')+`</tbody></table></div>`; }
   }
   $('sdet').innerHTML=d;
 }
