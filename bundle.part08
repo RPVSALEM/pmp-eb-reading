@@ -1,121 +1,44 @@
-    <p class="note">இது ஜனவரி 1-இன் Initial ரீடிங் (எக்ஸலில் B3, G3, O3–S3). ஆண்டின் முதல் நாள் கணக்கு இதிலிருந்து தொடங்கும்.</p></div>
-  <div class="card"><h2>கட்டண விகிதங்கள் <span class="badge">பில்லிலிருந்து</span></h2>
-    <div class="grid w">
-      <label>Industrial ₹/unit<input type="number" step="any" id="q_ind"></label>
-      <label>Peak கூடுதல் ₹/unit<input type="number" step="any" id="q_peak"></label>
-      <label>Night rebate ₹/unit<input type="number" step="any" id="q_night"></label>
-      <label>Demand ₹/kVA<input type="number" step="any" id="q_dem"></label>
-      <label>Demand குறைந்தபட்சம் (% of sanction)<input type="number" step="any" id="q_min"></label>
-      <label>Electricity Tax %<input type="number" step="any" id="q_tax"></label>
-      <label>Meter Rent ₹<input type="number" step="any" id="q_rent"></label>
-      <label>Self Generation Tax ₹/solar unit<input type="number" step="any" id="q_sgt"></label>
-      <label>Sanction மீறல் ₹/kVA (இரட்டை விகிதம்)<input type="number" step="any" id="q_levy"></label>
-      <label>Peak Slot எண்கள்<input type="text" id="q_ps" placeholder="1,2"></label>
-      <label>Night Slot எண்<input type="text" id="q_ns" placeholder="5"></label>
-    </div>
-    <p class="note">நவம்பர் 2026 பில்லில் இருந்து எடுத்த மதிப்புகள் முன்பே நிரப்பப்பட்டுள்ளன (Peak = C1+C2, Normal = C4, Night = C5). இந்தப் பக்கத்தைத் தலைமை (Admin) மட்டுமே, திருத்தும் PIN மூலம் திறந்து மாற்றலாம்.</p></div>
-  <div class="row"><button class="btn" id="psave">சேமி</button><span class="msg" id="pmsg"></span></div>
-</section>
+body.nonadmin #month .tw:not(#mtview),body.nonadmin #month .note,body.nonadmin .legend{display:none !important}
+body:not(.nonadmin) #mtview{display:none}
+#mtv{width:100%;table-layout:fixed}body #mtv th,body #mtv td{padding:6px 1px !important;font-size:9.5px !important;font-family:inherit;letter-spacing:0 !important;text-align:right;white-space:nowrap;position:static !important}#mtv th:first-child,#mtv td:first-child{text-align:left;width:11%}#mtv th:nth-child(2),#mtv td:nth-child(2),#mtv th:nth-child(3),#mtv td:nth-child(3){width:14%}#mtv th:nth-child(8),#mtv td:nth-child(8){width:11%}#mtview{overflow:visible}
+#profview .kv{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--input-line)} #profview .kv b{text-align:right}
+#mmbtn{width:100%;border:0;font:inherit;cursor:pointer;background:none;padding:0;margin:0 0 10px}
+#home h2.mm{text-align:center;margin:4px 0 10px;font-size:1.05rem;background:linear-gradient(90deg,var(--hero-b),var(--hero-a));color:var(--hero-fg);padding:8px;border-radius:12px}
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.tile{font:inherit;background:var(--tile);color:var(--fg);border:1px solid var(--line);border-radius:16px;padding:14px 10px;display:flex;flex-direction:column;align-items:center;gap:8px;cursor:pointer;font-weight:700;text-align:center;box-shadow:0 2px 0 var(--line)}
+.tile[hidden]{display:none}
+.tile small{display:block;font-weight:400;font-size:.72rem;color:var(--muted)}
+.tile svg{width:36px;height:36px;fill:var(--accent)}
+.tile .ic{width:36px;height:36px;border-radius:50%;border:3px solid var(--accent);color:var(--accent);display:flex;align-items:center;justify-content:center;font-size:1.3rem;font-weight:800}
+.tile:active{transform:translateY(1px)}
+.tagline{text-align:center;font-style:italic;color:var(--muted);margin:14px 0 0}
+#login{position:fixed;inset:0;z-index:99;background:linear-gradient(180deg,#b9ecb0,#58c070);display:none;overflow:auto;padding:24px 16px}
+#login .box{max-width:420px;margin:30px auto;background:#fff;color:#123;border-radius:18px;padding:20px;box-shadow:0 6px 24px #0003}
+#login h1{font-size:1.2rem;margin:0 0 4px;color:#1d6b3a} #login p{margin:6px 0}
+#login input,#login select{width:100%;font:inherit;padding:10px;margin:6px 0;border:1px solid #9bc;border-radius:8px;box-sizing:border-box;background:#fff;color:#123}
+#login .btn{width:100%;margin-top:8px} #lg_msg{color:#b00020;font-weight:600}
+.urow{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--input-line)}
+</style>
+<div class="wrap">
+<header>
+  <div id="topbar" hidden><button id="tb_back" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M20 11H7.8l5.6-5.6L12 4l-8 8 8 8 1.4-1.4L7.8 13H20z"/></svg></button><div id="tb_title"></div><button id="tb_home" aria-label="Home"><svg viewBox="0 0 24 24"><path d="M12 3 2 12h3v8h5v-6h4v6h5v-8h3z"/></svg></button></div>
+  <div id="statusline"><small id="who"></small> <small id="status">ஏற்றுகிறது…</small></div>
+  <div id="banner"></div>
+  <div id="alert" role="alert" hidden></div>
+  <nav role="tablist">
+    <button role="tab" data-tab="prof" aria-selected="false">நிறுவன விவரம்</button>
+    <button role="tab" data-tab="entry" aria-selected="true">தினசரி உள்ளீடு</button>
+    <button role="tab" data-tab="month" aria-selected="false">மாத அட்டவணை</button>
+    <button role="tab" data-tab="sum" aria-selected="false">மாதச் சுருக்கம்</button>
+    <button role="tab" data-tab="bill" aria-selected="false">பில் கணக்கு</button>
+    <button role="tab" data-tab="set" id="navset" aria-selected="false" hidden>அமைப்புகள்</button>
+  </nav>
+</header>
+<div class="legend"><span><i class="sw w"></i>வெள்ளை = நீங்கள் உள்ளிடுவது</span><span><i class="sw g"></i>பச்சை = தானாகக் கணக்காவது (ஃபார்முலா)</span></div>
 
-<section id="entry" hidden>
-  <div class="row">
-    <label style="max-width:190px">தேதி<input type="date" id="edate" min="2026-01-01" max="2035-12-31"></label>
-    <button class="btn sec" id="prevd">◀ முந்தைய நாள்</button>
-    <button class="btn sec" id="nextd">அடுத்த நாள் ▶</button>
-  </div>
-  <div id="mdbig" role="alert" hidden></div>
-  <div class="card">
-    <h2>ரீடிங் உள்ளீடு <span class="badge">Final Reading</span></h2>
-    <div class="grid">
-      <label>kWh (C)<input type="number" step="any" inputmode="decimal" id="f_c"></label>
-      <label>KVARH (H)<input type="number" step="any" inputmode="decimal" id="f_h"></label>
-      <label>C1<input type="number" step="any" inputmode="decimal" id="f_s0"></label>
-      <label>C2<input type="number" step="any" inputmode="decimal" id="f_s1"></label>
-      <label>C4<input type="number" step="any" inputmode="decimal" id="f_s3"></label>
-      <label>C5<input type="number" step="any" inputmode="decimal" id="f_s4"></label>
-      <label>MD<input type="number" step="any" inputmode="decimal" id="f_m"></label>
-    </div>
-    <p class="note" id="sdline" style="margin:10px 0 0"></p>
-    <input type="hidden" id="f_s2" value="0">
-  </div>
-  <details class="card" id="xd" hidden><summary>மீட்டர் மாற்றம் ரீடிங் <span class="badge">தலைமை மட்டும்</span></summary>
-    <p class="note">மீட்டர் மாற்றிய நாளில் மட்டும்: பழைய மீட்டரின் இறுதி ரீடிங் மற்றும் புதிய மீட்டரின் தொடக்க ரீடிங்.</p>
-    <div class="grid" id="xg"></div>
-  </details>
-  <div class="row"><button class="btn" id="save">சேமி</button><button class="btn sec" id="del" hidden>இந்த நாளை அழி</button><span class="msg" id="emsg"></span></div>
-  <div id="prevcard" hidden><div id="prev"></div></div>
-</section>
-
-<section id="month" hidden>
-  <div class="row"><label style="max-width:110px">வருடம்<select id="ymsel"></select></label><label style="max-width:150px">மாதம்<select id="msel"></select></label></div>
-  <div class="tw" id="mtview"><table id="mtv" class="sum"></table></div>
-  <div class="tw"><table id="mt"></table></div>
-  <p class="note">வெள்ளை கட்டத்தில் தட்டச்சு செய்து வெளியே தட்டினால் தானாகச் சேமிக்கப்படும்.</p>
-</section>
-
-<section id="sum" hidden>
-  <div class="ychips" id="sychips"></div>
-  <div class="smt" id="smt"></div>
-  <div id="sdet"></div>
-</section>
-
-<section id="bill" hidden>
-  <div class="row"><label style="max-width:110px">வருடம்<select id="ybsel"></select></label><label style="max-width:150px">மாதம்<select id="bsel"></select></label><span class="msg" id="bpart"></span></div>
-  <div class="card"><h2>இந்த மாத உள்ளீடுகள் <span class="badge">வெள்ளை</span></h2>
-    <p class="note" style="margin:0 0 8px">Solar units (ஒவ்வொரு Slot-க்கும்) – மாதத்துக்கு ஒருமுறை உள்ளிடவும். காலியாக விட்டால் 0.</p>
-    <div class="grid">
-      <label>Solar C1<input type="number" step="any" inputmode="decimal" id="b_s0"></label>
-      <label>Solar C2<input type="number" step="any" inputmode="decimal" id="b_s1"></label>
-      <label hidden>Solar C3<input type="number" step="any" id="b_s2"></label>
-      <label>Solar C4<input type="number" step="any" inputmode="decimal" id="b_s3"></label>
-      <label>Solar C5<input type="number" step="any" inputmode="decimal" id="b_s4"></label>
-    </div>
-    <h2 style="margin-top:16px">OA Adjustment Charges ₹ <span class="badge">பில் கடைசிப் பக்கம் – மொத்த வரிசை</span></h2>
-    <p class="note" style="margin:0 0 8px">பில்லின் "Abstract for OA Adjustment Charges" பக்கத்தில் உள்ள ஒவ்வொரு கட்டணத்தின் "Total" தொகையை உள்ளிடவும். 0 என்றால் காலியாக விடவும்.</p>
-    <div class="grid w">
-      <label>C001 AMR Meter Reading Charges<input type="number" step="any" inputmode="decimal" id="b_oa0"></label>
-      <label>C002 O&M Charges<input type="number" step="any" inputmode="decimal" id="b_oa1"></label>
-      <label>C003 Transmission Charges<input type="number" step="any" inputmode="decimal" id="b_oa2"></label>
-      <label>C004 System Operation Charges<input type="number" step="any" inputmode="decimal" id="b_oa3"></label>
-      <label>C005 RKVAh Penalty<input type="number" step="any" inputmode="decimal" id="b_oa4"></label>
-      <label>C006 Import Energy Charges<input type="number" step="any" inputmode="decimal" id="b_oa5"></label>
-      <label>C007 Scheduling Charges<input type="number" step="any" inputmode="decimal" id="b_oa6"></label>
-      <label>C008 Other Charges<input type="number" step="any" inputmode="decimal" id="b_oa7"></label>
-      <label>C010 DSM Charges<input type="number" step="any" inputmode="decimal" id="b_oa8"></label>
-      <label>WHLC Wheeling Charges<input type="number" step="any" inputmode="decimal" id="b_oa9"></label>
-    </div>
-    <p class="note">மொத்த OA கட்டணம்: ₹ <b id="b_oat">0.00</b></p>
-    <h2 style="margin-top:16px">EB பில் மதிப்புகள் (4 தசமம்) <span class="badge">விருப்பம்</span></h2>
-    <p class="note" style="margin:0 0 8px">பில்லின் Working Sheet-இல் "Consumption Summed" வரிசையில் உள்ள Slot யூனிட்களையும், பதிவான MD-யையும் உள்ளிட்டால், ஆப் ஷீட் மதிப்புக்குப் பதிலாக இவற்றை எடுத்து EB பில்லுடன் சரியாகப் பொருந்தும்.</p>
-    <div class="grid">
-      <label>EB Gross C1<input type="number" step="any" inputmode="decimal" id="b_g0"></label>
-      <label>EB Gross C2<input type="number" step="any" inputmode="decimal" id="b_g1"></label>
-      <label hidden>EB Gross C3<input type="number" step="any" id="b_g2"></label>
-      <label>EB Gross C4<input type="number" step="any" inputmode="decimal" id="b_g3"></label>
-      <label>EB Gross C5<input type="number" step="any" inputmode="decimal" id="b_g4"></label>
-      <label>EB பதிவான MD (kVA)<input type="number" step="any" inputmode="decimal" id="b_md"></label>
-    </div>
-    <div class="grid w" style="margin-top:10px">
-      <label>EB பில்லில் வந்த Net Amount ₹ (ஒப்பிட)<input type="number" step="any" inputmode="decimal" id="b_act"></label>
-    </div>
-    <div class="row"><button class="btn" id="bsave">சேமி</button><span class="msg" id="bmsg"></span></div>
-  </div>
-  <div class="card"><h2>Slot வாரி யூனிட்கள் <span class="badge">பச்சை</span></h2><div class="tw"><table class="sum" id="bslot"></table></div></div>
-  <div id="bbig"></div>
-  <div class="tw"><table class="sum" id="bt"></table></div>
-  <p class="note" id="bnote"></p>
-</section>
-<section id="set" hidden>
-  <div class="card"><h2>நான் <span class="badge" id="me_role"></span></h2>
-    <p class="note" id="me_line" style="margin:0 0 8px"></p>
-    <div class="row"><button class="btn sec" id="logout">வெளியேறு / வேறு பயனர்</button></div>
-  </div>
-  <div class="card" id="usr_card" hidden><h2>பயனர்கள் <span class="badge">தலைமை மட்டும் (20 வரை)</span></h2>
-    <p class="note" style="margin:0 0 8px">தலைமை (Admin) 1 பேர்: எல்லாவற்றையும் திருத்தலாம். ரீடிங் பதிவு அதிகபட்சம் 5 பேர்: புதிய நாளின் ரீடிங் மட்டும். மற்றவர்கள்: பார்வை மட்டும். பெயரைத் தொட்டால் கீழே திருத்தலாம்.</p>
-    <div id="usr_list"></div>
-    <div class="grid w"><label>பெயர்<input type="text" id="u_name" autocomplete="off"></label><label>Gmail (Drive பகிர)<input type="email" id="u_mail" autocomplete="off" placeholder="name@gmail.com"></label><label>PIN (4+ எண்)<input type="text" id="u_pin" inputmode="numeric" autocomplete="off"></label>
-    <label>பங்கு<select id="u_role"><option value="view">பார்வை மட்டும்</option><option value="entry">ரீடிங் பதிவு</option></select></label></div>
-    <div class="row"><button class="btn" id="u_save">சேர் / புதுப்பி</button></div><p class="msg" id="u_msg"></p>
-    <p class="note" id="rc_note" style="margin:10px 0 4px"></p><div class="row"><button class="btn sec" id="rc_new">தலைமை மீட்பு குறியீடு உருவாக்கு</button></div>
-  </div>
-  <div class="card"><h2>Google Drive <span class="badge">தரவு சேமிப்பு</span></h2>
+<section id="home">
+  <div class="htop"><div class="logo"><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h6l-1 8 11-13h-7z"/></svg></div><div class="hname"><div id="hm_co">PMP Textile</div><small>Energy Monitoring System</small></div>
+    <button class="hbtn" id="hm_bell" aria-label="Notifications"><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22a2.4 2.4 0 0 0 2.4-2.4H9.6A2.4 2.4 0 0 0 12 22zm7-6v-5.5c0-3.3-2-5.8-5.2-6.6V3a1.8 1.8 0 0 0-3.6 0v.9C7 4.7 5 7.2 5 10.500V16l-2 2v1h18v-1z"/></svg><i id="hm_dot" hidden></i></button><button class="hbtn" data-go="set" aria-label="Settings"><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="M19.4 13a7.7 7.7 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.6 7.6 0 0 0-1.7-1L15 3h-4l-.4 2.9a7.6 7.6 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.7 7.7 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.6 7.6 0 0 0 1.7 1L11 21h4l.4-2.9a7.6 7.6 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/></svg></button></div>
+  <div class="hunits"><img alt="" src="data:image/jpeg;base64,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
