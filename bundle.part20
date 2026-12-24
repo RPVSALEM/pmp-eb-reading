@@ -1,0 +1,75 @@
+function hashPin(n,p){ const s='pmp|'+n.trim().toLowerCase()+'|'+p; let h1=0xdeadbeef,h2=0x41c6ce57; for(let i=0;i<s.length;i++){ const c=s.charCodeAt(i); h1=Math.imul(h1^c,2654435761); h2=Math.imul(h2^c,1597334677); }
+  h1=Math.imul(h1^(h1>>>16),2246822507)^Math.imul(h2^(h2>>>13),3266489909); h2=Math.imul(h2^(h2>>>16),2246822507)^Math.imul(h1^(h1>>>13),3266489909);
+  return (4294967296*(2097151&h2)+(h1>>>0)).toString(36); }
+function newRecovery(admin){ const code=String(Math.floor(10000000+Math.random()*90000000)); admin.rc=hashPin('rc',code); saveUsers(); alert('தலைமை மீட்பு குறியீடு: '+code+'\n\nஇதை எழுதி பத்திரமாக வைத்துக்கொள்ளுங்கள். தலைமை PIN மறந்தால் இதன் மூலம் மீட்கலாம். இது மீண்டும் காட்டப்படாது.'); renderUsers(); }
+function saveUsers(){ tm['u:u']=Date.now(); persist(); scheduleSync(); }
+function applyRole(){
+  const r=roleOf(); $('who').textContent=NATIVE&&ME?('👤 '+ME.name+' · '+ROLES[r]+' · '):'';
+  $('me_role').textContent=ROLES[r]; $('me_line').textContent=ME?ME.name:'';
+  $('usr_card').hidden=r!=='admin'; $('bk_card').hidden=r!=='admin'; $('dr_new').hidden=r!=='admin'; $('dr_off').hidden=r!=='admin'; $('dr_note').hidden=r!=='admin';
+  applyProfLock(); $('bsave').disabled=r!=='admin';
+  $('hm_rep').hidden=r!=='admin'; if(r!=='admin'&&document.body.dataset.tab==='rep')openTab('home');
+  const adm=r==='admin'; $('xd').hidden=!adm; $('nextd').hidden=!adm; $('prevd').hidden=!adm; $('del').hidden=!adm; $('edate').disabled=!adm;
+  document.querySelectorAll('#entry input').forEach(i=>{ if(i.type!=='hidden'&&i.id!=='edate')i.disabled=(r==='view'); }); $('save').hidden=(r==='view');
+  if(adm)renderUsers();
+}
+function setMe(u){ ME=u; cfg.me=u?u.id:null; persist(); $('login').style.display='none'; applyRole(); refreshAll(true); }
+function syncMe(){
+  if(!NATIVE)return;
+  if(ME){ const u=users.find(x=>x.id===ME.id); if(!u){ ME=null; cfg.me=null; persist(); applyRole(); showLogin(); } else { ME=u; applyRole(); } }
+  else if($('login').style.display==='block')showLogin();
+}
+function authStart(){
+  $('logout').onclick=()=>{ ME=null; cfg.me=null; persist(); applyRole(); showLogin(); };
+  $('u_save').onclick=saveUserForm;
+  const u=cfg.me&&users.find(x=>x.id===cfg.me); if(u)setMe(u); else showLogin();
+}
+function showLogin(){
+  const L=$('login'), B=$('lg_box'); L.style.display='block';
+  const head='<h1>PMP Textile Spinning Mill</h1><p style="font-weight:700">Energy Monitoring System</p>';
+  if(!users.length){
+    B.innerHTML=head+'<p><b>முதல் முறை</b></p><button class="btn" id="lg_new">நான் தலைமை (Admin) – புதிதாக அமை</button><button class="btn sec" id="lg_drv">தலைமை ஏற்கனவே அமைத்துவிட்டார் – பகிரப்பட்ட Drive கோப்பை இணை</button><p id="lg_msg"></p>';
+    $('lg_drv').onclick=async()=>{ $('lg_msg').textContent='Drive கோப்பைத் தேர்ந்தெடுங்கள்…'; await pickFile('open'); if(!users.length)$('lg_msg').textContent='இன்னும் பயனர்கள் வரவில்லை. சில வினாடி கழித்து மீண்டும் தொடவும்.'; else showLogin(); };
+    $('lg_new').onclick=()=>{ B.innerHTML=head+'<p><b>தலைமை (Admin) உருவாக்கு</b></p><input id="lg_n" placeholder="உங்கள் பெயர்"><input id="lg_p" inputmode="numeric" placeholder="PIN (4 எண்ணுக்கு மேல்)"><button class="btn" id="lg_ok">உருவாக்கு</button><p id="lg_msg"></p>';
+      $('lg_ok').onclick=()=>{ const n=$('lg_n').value.trim(), p=$('lg_p').value.trim(); if(!n||p.length<4){ $('lg_msg').textContent='பெயர் மற்றும் 4+ எண் PIN தேவை'; return; }
+        users=[{id:'u'+Date.now().toString(36),name:n,role:'admin',pin:hashPin(n,p)}]; saveUsers(); setMe(users[0]); newRecovery(users[0]); }; };
+    return; }
+  B.innerHTML=head+'<p><b>உள்நுழை</b></p><select id="lg_s">'+users.map(u=>'<option value="'+esc(u.id)+'">'+esc(u.name)+' – '+ROLES[u.role]+'</option>').join('')+'</select><input id="lg_p" inputmode="numeric" type="password" placeholder="PIN"><button class="btn" id="lg_ok">உள்ளே</button><button class="btn sec" id="lg_forgot">PIN மறந்துவிட்டேன்</button><p id="lg_msg"></p>';
+  $('lg_forgot').onclick=()=>{ B.innerHTML=head+'<p><b>PIN மறந்துவிட்டதா?</b></p><p>தலைமை: மீட்பு குறியீடு + புதிய PIN உள்ளிடவும். மற்றவர்கள்: தலைமையிடம் PIN மாற்றச் சொல்லுங்கள்.</p><input id="lg_rc" inputmode="numeric" placeholder="தலைமை மீட்பு குறியீடு (8 எண்)"><input id="lg_np" inputmode="numeric" placeholder="புதிய PIN (4+ எண்)"><button class="btn" id="lg_rok">தலைமை PIN மீட்டமை</button><button class="btn sec" id="lg_back">பின்</button><p id="lg_msg"></p>';
+    $('lg_back').onclick=showLogin;
+    $('lg_rok').onclick=()=>{ const a=users.find(x=>x.role==='admin'), c=$('lg_rc').value.trim(), np=$('lg_np').value.trim(); if(!a||!a.rc||a.rc!==hashPin('rc',c)){ $('lg_msg').textContent='மீட்பு குறியீடு தவறு'; return; } if(np.length<4){ $('lg_msg').textContent='புதிய PIN 4+ எண்'; return; } a.pin=hashPin(a.name,np); saveUsers(); setMe(a); }; };
+  $('lg_ok').onclick=()=>{ const u=users.find(x=>x.id===$('lg_s').value); if(u&&u.pin===hashPin(u.name,$('lg_p').value.trim()))setMe(u); else $('lg_msg').textContent='PIN தவறு'; };
+}
+function renderUsers(){
+  const L=$('usr_list'); L.innerHTML=users.map(u=>'<div class="urow" data-id="'+esc(u.id)+'"><span><b>'+esc(u.name)+'</b> – '+ROLES[u.role]+'</span>'+'<span><button class="btn sec" data-pin="'+esc(u.id)+'">PIN மாற்று</button> '+(u.role==='admin'?'':'<button class="btn sec" data-del="'+esc(u.id)+'">நீக்கு</button>')+'</span></div>').join('');
+  const ad=users.find(x=>x.role==='admin'); $('rc_note').textContent=ad&&ad.rc?'✓ தலைமை மீட்பு குறியீடு உள்ளது (புதிதாக உருவாக்கினால் பழையது செல்லாது).':'⚠ தலைமை மீட்பு குறியீடு இல்லை – கீழே உருவாக்கி எழுதி வைத்துக்கொள்ளுங்கள்.';
+  L.querySelectorAll('[data-pin]').forEach(b=>b.onclick=e=>{ e.stopPropagation(); const u=users.find(x=>x.id===b.dataset.pin); if(u){ $('u_name').value=u.name; $('u_mail').value=u.mail||''; $('u_role').value=u.role==='admin'?'view':u.role; $('u_pin').value=''; $('u_pin').focus(); $('u_msg').className='msg'; $('u_msg').textContent=u.name+' – புதிய PIN-ஐ உள்ளிட்டு "சேர் / புதுப்பி" தொடவும்'; } });
+  L.querySelectorAll('[data-del]').forEach(b=>b.onclick=e=>{ e.stopPropagation(); const u=users.find(x=>x.id===b.dataset.del); if(u&&confirm(u.name+' – நீக்கவா?')){ users=users.filter(x=>x!==u); saveUsers(); renderUsers(); } });
+  L.querySelectorAll('.urow').forEach(r=>r.onclick=()=>{ const u=users.find(x=>x.id===r.dataset.id); if(u&&u.role!=='admin'){ $('u_name').value=u.name; $('u_mail').value=u.mail||''; $('u_role').value=u.role; $('u_pin').value=''; } });
+  $('rc_new').onclick=()=>{ if(ad&&confirm('புதிய மீட்பு குறியீடு உருவாக்கவா? பழையது செல்லாததாகும்.'))newRecovery(ad); };
+}
+function saveUserForm(){
+  const n=$('u_name').value.trim(), p=$('u_pin').value.trim(), role=$('u_role').value, m=$('u_msg'); m.className='msg err';
+  if(!n){ m.textContent='பெயர் தேவை'; return; }
+  let u=users.find(x=>x.name.toLowerCase()===n.toLowerCase());
+  if(u&&u.role==='admin'){ if(p.length<4){ m.textContent='PIN 4+ எண்'; return; } u.pin=hashPin(u.name,p); saveUsers(); m.className='msg'; m.textContent='தலைமை PIN மாற்றப்பட்டது'; $('u_pin').value=''; return; }
+  if(!u&&users.length>=20){ m.textContent='அதிகபட்சம் 20 பயனர்கள்'; return; }
+  if(role==='entry'&&users.filter(x=>x.role==='entry'&&x!==u).length>=5){ m.textContent='ரீடிங் பதிவு அதிகபட்சம் 5 பேர்'; return; }
+  if(!u){ if(p.length<4){ m.textContent='PIN 4+ எண் தேவை'; return; } u={id:'u'+Date.now().toString(36),name:n,role}; users.push(u); }
+  const mail=$('u_mail').value.trim().toLowerCase(); if(mail&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail)){ m.textContent='Gmail முகவரி சரியில்லை'; return; }
+  u.role=role; if(mail)u.mail=mail; if(p){ if(p.length<4){ m.textContent='PIN 4+ எண்'; return; } u.pin=hashPin(u.name,p); }
+  saveUsers(); renderUsers(); m.className='msg'; m.textContent='சேமிக்கப்பட்டது ✓'; $('u_name').value=''; $('u_pin').value=''; $('u_mail').value='';
+  if(mail&&cfg.drive&&cfg.fid){ m.textContent='சேமிக்கப்பட்டது ✓ – Drive பகிர்வு…'; call('driveShare',{id:cfg.fid,email:mail}).then(r=>{ m.className='msg'+(r&&r.error?' err':''); m.textContent=(r&&r.error)?('சேமிக்கப்பட்டது; Drive பகிர்வு பிழை: '+r.error):('சேமிக்கப்பட்டது ✓ – '+mail+'-க்கு Drive கோப்பு பகிரப்பட்டது ✓'); }); }
+}
+async function nativeInit(){
+  const sd=await call('seed'); seed=(sd&&sd.days)?sd:{opening:{c:0,h:0,s:[0,0,0,0,0]},days:{}};
+  const st=await call('load'); let o={}; try{ o=JSON.parse((st&&st.text)||'{}'); }catch(e){}
+  const d=o.data||{}; edits=d.edits||{}; profile=d.profile||{}; bills=d.bills||{}; users=d.users||[]; tm=d.tm||{}; cfg=o.cfg||{}; if(cfg.drive&&!cfg.fid){ cfg.drive=false; cfg.needRelink=true; }
+  if(!Object.keys(profile).length&&seed.profile){ profile={...seed.profile}; tm['p:p']=1; }
+  $('status').textContent='சேமிப்பு: இந்த போனில்'; applyProfile(); fillSettings(); authStart();
+  ['ge_key','ge_model','ge_auto'].forEach(id=>$(id).addEventListener('change',readSettings));
+  $('dr_new').onclick=()=>pickFile('create'); $('dr_old').onclick=()=>pickFile('open'); $('dr_sync').onclick=()=>driveSync();
+  $('dr_off').onclick=async()=>{ await call('driveOff'); cfg.drive=false; cfg.fid=null; cfg.gmail=null; persist(); setDr('துண்டிக்கப்பட்டது'); };
+  $('wa_check').onclick=()=>checkPending(); $('wa_rep').onclick=()=>{ const l=lastDone(); if(l)showReport(l.d); };
+  $('wa_file').onchange=async e=>{ const f=e.target.files[0]; if(!f)return; try{ const b=await shrink(f); const cols=await processImage(b); if(cols)await showReview(cols,false); }catch(x){ addLog([String(x)]); } e.target.value=''; };
+  $('ex_btn').onclick=()=>{ if(roleOf()!=='admin'){ deny('தலைமை மட்டும்'); return; } $('ex_txt').value=JSON.stringify({edits,profile,bills,users,tm}); };
