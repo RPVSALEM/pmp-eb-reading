@@ -1,0 +1,140 @@
+
+async function reportFile(kind){
+  const mo=+$('msel').value, list=monthDays(mo), m=$('mr_msg'); if(!list.length)return;
+  const T=monthTotals(list), name=EMN[mo%12]+' '+(Y0+Math.floor(mo/12));
+  const row=(d,x)=>[d,rn(x.E),rn(x.J),x.pf==null?'':Math.round(x.pf*1000)/1000,rn(x.N),...[0,1,3,4].map(i=>rn(x.s[i]))];
+  const R={company:profile.name||'PMP Textile',title:'Monthly Report - '+name,file:'Monthly_Report_'+name.replace(' ','_'),head:['Date','Units','KVAH','PF','MD','C1','C2','C4','C5'],rows:list.map(x=>row(dmy(x.d),x)).concat([row('Total',T)])};
+  const xl=kind==='xls', bytes=xl?makeXlsx(R):makePdf(R), file=asc(R.file)+(xl?'.xlsx':'.pdf');
+  if(NATIVE){ let s=''; for(let i=0;i<bytes.length;i+=8192)s+=String.fromCharCode.apply(null,bytes.subarray(i,i+8192));
+    const r=await call('fileOut',{name:file,b64:btoa(s),mode:'share'}); m.textContent=r&&r.error?'Error: '+r.error:r&&r.saved?'Saved in Downloads: '+r.saved:''; return; }
+  const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([bytes])); a.download=file; a.click(); m.textContent=file+' downloaded';
+}
+$('mr_pdf').onclick=()=>reportFile('pdf'); $('mr_xls').onclick=()=>reportFile('xls');
+const oldBuildMonth=buildMonth;
+buildMonth=function(){
+  oldBuildMonth();
+  const th=$('mt').querySelector('th.d'); if(th)th.textContent='Date';
+  $('mt').querySelectorAll('td.d .badge').forEach(b=>b.textContent='Extra');
+  $('mr_msg').textContent=''; renderReport();
+};
+['msel','ymsel'].forEach(id=>$(id).addEventListener('change',()=>buildMonth()));
+
+/* ===================== Bill Calculation ===================== */
+const REG=[['c','KWH'],['c1','C1'],['c2','C2'],['c5','C5'],['h','KVAH']];
+const regVal=(p,k)=>k==='c'?p.c:k==='h'?p.h:p.s[{c1:0,c2:1,c5:4}[k]];
+function billInputs(mo,b){
+  const ks=[...calc.keys()].filter(k=>mi(k)===mo); if(!ks.length)return null;
+  const first=calc.get(ks[0]), lastC=calc.get(ks[ks.length-1]), M=multOn(bk(mo)+'-31');
+  const rd=b.rd||{}, prevRd=(bills[mo>0?bk(mo-1):'']||{}).rd||{}, g=b.g||[];
+  const sheet={c:lastC.F,c1:lastC.AI[0],c2:lastC.AI[1],c5:lastC.AI[4],h:lastC.K};
+  const legacy={c1:g[0],c2:g[1],c5:g[4]};
+  const reg={};
+  REG.forEach(([k])=>{ const t=rd[k]||[null,null], pf_=(prevRd[k]||[])[1];
+    const dI=pf_!=null?pf_:regVal(first.prev,k), dF=regVal(lastC.r,k);
+    const I=t[0]!=null?t[0]:dI, F=t[1]!=null?t[1]:dF;
+    const own=t[0]!=null||t[1]!=null||pf_!=null;
+    reg[k]={dI,dF,units:own?r3(Math.max(0,F-I)*M):r3(legacy[k]!=null?legacy[k]:sheet[k])}; });
+  const typed=Object.keys(rd).length>0;
+  const c4=!typed&&g[3]!=null?g[3]:r3(Math.max(0,reg.c.units-reg.c1.units-reg.c2.units-reg.c5.units));
+  const gross=[reg.c1.units,reg.c2.units,0,c4,reg.c5.units];
+  const sheetMD=Math.max(...ks.map(k=>calc.get(k).N));
+  const recMD=b.mdr!=null?r3(b.mdr*M):b.md!=null?b.md:r3(sheetMD);
+  const R=ratesFor(mo), solar=[0,1,2,3,4].map(i=>(b.solar||[])[i]||0), oa=r2((b.oa||[]).reduce((a,v)=>a+(v||0),0));
+  const PF=reg.h.units?Math.min(1,reg.c.units/reg.h.units):null;
+  return {reg,gross,recMD,solar,oa,rates:R,M,PF,defMD:r3((b.md!=null?b.md:sheetMD)/M),ks};
+}
+const billOf=(I)=>computeBill({gross:I.gross,solar:I.solar,recMD:I.recMD,san:I.rates.sm,oa:I.oa,rates:I.rates});
+monthBillAmt=function(mo){ const I=billInputs(mo,bills[bk(mo)]||{}); return I?billOf(I):null; };
+{
+  const sec=$('bill'), ys=$('ybsel'), ms=$('bsel'); ms.setAttribute('aria-label','Month'); ys.setAttribute('aria-label','Year');
+  const head=document.createElement('div'); head.className='ng-head'; head.append(ms,ys);
+  const inp=(id,label)=>'<input type="number" step="any" inputmode="decimal" id="'+id+'" aria-label="'+label+'">';
+  const body=document.createElement('div');
+  body.innerHTML='<div class="ng-hero">Net Amount Payable<b id="bbig">–</b><span id="bpart"></span></div>'
+   +'<div id="bl_body">'
+   +'<div class="ng-box"><div class="ng-h">EB Meter Readings</div><table class="ng-t"><thead><tr><th>Register</th><th style="width:31%">Initial</th><th style="width:31%">Final</th><th>Units</th></tr></thead><tbody>'
+   +REG.slice(0,4).map(([k,n])=>'<tr><td>'+n+'</td><td>'+inp('rd_'+k+'0',n+' initial')+'</td><td>'+inp('rd_'+k+'1',n+' final')+'</td><td id="ru_'+k+'"></td></tr>').join('')
+   +'<tr class="au"><td>C4</td><td colspan="2">KWH − C1 − C2 − C5</td><td><b id="ru_c4"></b></td></tr>'
+   +'<tr><td>KVAH</td><td>'+inp('rd_h0','KVAH initial')+'</td><td>'+inp('rd_h1','KVAH final')+'</td><td id="ru_h"></td></tr></tbody></table>'
+   +'<div class="ng-line"><span>MD Reading</span>'+inp('b_mdr','MD reading')+'</div>'
+   +'<div class="ng-line"><span id="bl_rdl">Recorded Demand</span><b id="bl_rd"></b></div>'
+   +'<div class="ng-line"><span>Power Factor</span><b id="bl_pf"></b></div></div>'
+   +'<div class="ng-box"><div class="ng-h">Solar Units</div><table class="ng-t"><thead><tr><th>Slot</th><th>EB Units</th><th style="width:34%">Solar Units</th><th>Net Units</th></tr></thead><tbody>'
+   +[0,1,3,4].map(i=>'<tr><td>C'+(i+1)+'</td><td id="se_'+i+'"></td><td>'+inp('b_s'+i,'Solar C'+(i+1))+'</td><td id="sn_'+i+'"></td></tr>').join('')
+   +'<tr class="au"><td>Total</td><td id="se_t"></td><td id="su_t"></td><td><b id="sn_t"></b></td></tr></tbody></table></div>'
+   +'<div class="ng-box"><div class="ng-h">Solar Rate &amp; Commission</div><div class="ng-line"><span>Solar Rate / Unit (₹)</span>'+inp('b_sr','Solar rate')+'</div><div class="ng-line"><span>Commission / Unit (₹)</span>'+inp('b_com','Commission')+'</div></div>'
+   +'<details class="ng-box"><summary>OA Charges (Monthly Entry)</summary>'
+   +OAL.map((l,i)=>'<div class="ng-line"><span>'+esc(l)+'</span>'+inp('b_oa'+i,l)+'</div>').join('')
+   +'<div class="ng-line"><b>Total OA Charges (₹)</b><b id="b_oat">0.00</b></div></details>'
+   +'<div class="ng-btns"><button type="button" class="ng-btn f" id="bsave">Save</button></div><p class="ng-msg" id="bmsg"></p>'
+   +'<div class="ng-box"><div class="ng-h">EB Bill Details (₹)</div><div id="bt"></div></div>'
+   +'<div class="ng-box"><div class="ng-h">Solar Savings</div><div id="bsol"></div></div>'
+   +'</div>';
+  sec.innerHTML=''; sec.append(head,body);
+}
+const BIDS=[...REG.flatMap(([k])=>['rd_'+k+'0','rd_'+k+'1']),'b_mdr',...[0,1,3,4].map(i=>'b_s'+i),...OAL.map((_,i)=>'b_oa'+i),'b_sr','b_com'];
+function billForm(){
+  const saved=bills[bkey()]||{}, rd={};
+  REG.forEach(([k])=>{ const a=num('rd_'+k+'0'), z=num('rd_'+k+'1'); if(a!=null||z!=null)rd[k]=[a,z]; });
+  const b={...saved,solar:[0,1,2,3,4].map(i=>i===2?0:num('b_s'+i)),oa:OAL.map((_,i)=>num('b_oa'+i)),sr:num('b_sr'),com:num('b_com'),mdr:num('b_mdr'),rd:Object.keys(rd).length?rd:null};
+  if(b.mdr!=null)b.md=r3(b.mdr*multOn(bkey()+'-31'));
+  return b;
+}
+let billShown=null;
+fillBill=function(force){
+  if(!bsInit&&calc.size){ setB(defaultBillMonth()); bsInit=true; }
+  const b=bills[bkey()]||{}; if(billShown!==bkey()){ force=true; billShown=bkey(); $('bmsg').textContent=''; }
+  const set=(id,v)=>{ const e=$(id); if(force||document.activeElement!==e)e.value=v??''; };
+  REG.forEach(([k])=>{ const t=(b.rd||{})[k]||[]; set('rd_'+k+'0',t[0]); set('rd_'+k+'1',t[1]); });
+  set('b_mdr',b.mdr); [0,1,3,4].forEach(i=>set('b_s'+i,(b.solar||[])[i])); OAL.forEach((_,i)=>set('b_oa'+i,(b.oa||[])[i])); set('b_sr',b.sr); set('b_com',b.com);
+  buildBill();
+};
+buildBill=function(){
+  if(!$('rd_c0'))return;
+  const mo=+$('bsel').value, b=billForm(), I=billInputs(mo,b);
+  $('bl_body').hidden=!I; if(!I){ $('bbig').textContent='–'; $('bpart').textContent='No readings for this month'; return; }
+  const days=I.ks.filter(k=>!k.endsWith('x')).length, dim=new Date(Y0,mo+1,0).getDate();
+  $('bpart').textContent=days<dim?'Month not complete: '+days+' of '+dim+' days – amount is not final':'';
+  const B=billOf(I), R=I.rates;
+  $('bbig').textContent='₹ '+money(B.net);
+  REG.forEach(([k])=>{ const g=I.reg[k]; $('rd_'+k+'0').placeholder=g.dI; $('rd_'+k+'1').placeholder=g.dF; $('ru_'+k).textContent=inr(g.units,1); });
+  $('ru_c4').textContent=inr(I.gross[3],1);
+  $('b_mdr').placeholder=I.defMD; $('bl_rdl').textContent='Recorded Demand (× '+I.M+')'; $('bl_rd').textContent=inr(I.recMD,1)+' KVA'; $('bl_pf').textContent=pf(I.PF);
+  [0,1,3,4].forEach(i=>{ $('se_'+i).textContent=inr(I.gross[i],1); $('sn_'+i).textContent=inr(B.netSlots[i],1); });
+  $('se_t').textContent=inr(I.gross.reduce((a,v)=>a+v,0),1); $('su_t').textContent=inr(B.usedTot,1); $('sn_t').textContent=inr(B.netTot,1);
+  $('b_oat').textContent=money(I.oa);
+  const ln=(l,a,c)=>'<div class="ng-line'+(c?' '+c:'')+'"><span>'+l+'</span><b>'+a+'</b></div>';
+  H('bt',ln('Industrial '+inr(B.uInd)+' × '+R.ind,money(B.e1))+ln('Peak Hour '+inr(B.uPk)+' × '+R.peak,money(B.e2))+ln('Night Rebate '+inr(B.uNi)+' × '+R.night,money(-B.e3))
+   +ln('Demand Charges '+inr(B.billedMD-B.levyUnits,1)+' × '+R.dem,money(B.dem))+(B.levyUnits>0?ln('Excess Demand '+inr(B.levyUnits,1)+' × '+R.levy,money(B.levy)):'')
+   +ln('Meter Rent',money(B.rent))+ln('Electricity Tax '+R.tax+'%',money(B.etax))+ln('Rounding off',money(B.rounding))+ln('Assessment Amount',money(B.assess))
+   +ln('OA Adjustment Charges',money(B.oa))+ln('Self Generation Tax',money(B.sgt))+ln('Net Amount Payable',money(B.net),'net'));
+  const S=solarCalc(B,I,b.sr,b.com);
+  if(!S){ H('bsol','<p class="note">Enter Solar Units and Solar Rate above.</p>'); return; }
+  H('bsol','<div class="ng-two"><div>Savings by Solar<b>'+rupee(S.save)+'</b></div><div>Savings per Unit<b>₹ '+(S.pu0-S.pu1).toFixed(2)+'</b></div></div>'
+   +ln('EB only (without Solar)',rupee(S.ebOnly))+ln('Total with Solar',rupee(S.total))+ln('Cost per Unit: EB only','₹ '+S.pu0.toFixed(2))+ln('Cost per Unit: with Solar','₹ '+S.pu1.toFixed(2))
+   +ln('Pay to EB',rupee(B.net))+ln('Pay to Solar Company',rupee(S.vendor))+ln('Commission (paid separately)',rupee(S.comm))+ln('Solar Power Cost (incl. Commission)',rupee(Math.round(S.vendor)+S.comm)));
+};
+BIDS.forEach(id=>$(id).addEventListener('input',()=>{ $('bmsg').textContent=''; buildBill(); }));
+$('bsave').onclick=async()=>{
+  if(roleOf()!=='admin'){ deny('Only the Admin can save the bill'); return; }
+  const rec=billForm(), k=bkey(); bills[k]=rec;
+  if(dbH){ try{ await dbH.collection('bills').doc(k).set(rec); }catch(e){ $('bmsg').textContent='Could not save'; return; } }
+  else localSave('b',k);
+  $('bmsg').textContent='Saved'; updateHome();
+};
+const oldRepData=repData;
+repData=function(){
+  const R=oldRepData(); if($('r_type').value!=='solar')return R;
+  const mo=(+$('r_year').value-Y0)*12+(+$('r_month').value), b=bills[bk(mo)]||{}, I=billInputs(mo,b); R.rows=[];
+  if(I){ const B=billOf(I), S=solarCalc(B,I,b.sr,b.com);
+    if(S)R.rows=[['EB only (without Solar)',S.ebOnly],['Pay to EB',B.net],['Pay to Solar company',Math.round(S.vendor)],['Commission (paid separately)',S.comm],['Solar Power Cost (incl. Commission)',Math.round(S.vendor)+S.comm],['Total with Solar',S.total],['Savings by Solar',S.save],['Cost per unit: EB only',Math.round(S.pu0*100)/100],['Cost per unit: with Solar',Math.round(S.pu1*100)/100],['Savings per unit',Math.round((S.pu0-S.pu1)*100)/100]]; }
+  return R;
+};
+
+/* ===================== Settings & Backup ===================== */
+{
+  const sec=$('set'), cards=[...sec.children];
+  const coCard=cards[0], meCard=cards[1], drCard=$('dr_msg').closest('.card');
+  coCard.className='ng-box'; const go=coCard.querySelector('[data-go="prof"]'); go.className='ng-go'; go.innerHTML='<span>Company Details</span><span>›</span>';
+  const lo=$('logout'); lo.className='ng-sm'; lo.textContent='Logout / Switch User';
+  meCard.className='ng-box'; meCard.innerHTML='<div class="ng-row"><div class="ng-av" id="me_av"></div><div class="ng-nm"><b id="me_line"></b><small id="me_role"></small></div></div>'; meCard.firstChild.append(lo);
