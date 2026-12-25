@@ -1,0 +1,128 @@
+
+<style>
+/* ---- update 2026-12-25: Monthly Report, Bill Calculation, Settings, home for other users ---- */
+body[data-tab="month"],body[data-tab="bill"],body[data-tab="set"]{--bg:#f3f7f2;--surface:#fff;--fg:#14331f;--muted:#5d7464;--input:#fff;--input-line:#b5d6b6;--line:#e1ebe0;--head:#dff0da;--accent:#14532d;--accent-fg:#fff;--calc:#d2efc5;--calc-fg:#173d12;--calc-head:#b6e2a6;background:#f3f7f2;color:#14331f;color-scheme:light}
+body[data-tab="month"] .legend{display:none !important}
+body[data-tab="month"] header,body[data-tab="bill"] header,body[data-tab="set"] header{position:static;padding:0;margin:0 -16px;border:0;background:none}
+body[data-tab="month"] #topbar,body[data-tab="bill"] #topbar,body[data-tab="set"] #topbar{background:linear-gradient(135deg,#14532d,#2f9e57);margin:0;border-radius:0;padding:14px}
+body[data-tab="set"] #topbar{border-radius:0 0 22px 22px}
+body[data-tab="month"] #topbar button,body[data-tab="bill"] #topbar button,body[data-tab="set"] #topbar button{background:#ffffff2e;color:#fff;border-radius:12px;width:40px;height:40px}
+body[data-tab="month"] #tb_title,body[data-tab="bill"] #tb_title,body[data-tab="set"] #tb_title{background:none;color:#fff;font-size:1.25rem}
+#month,#bill,#set{max-width:560px;margin:0 auto}
+.ng-head{margin:0 -16px;background:linear-gradient(135deg,#14532d,#2f9e57);padding:2px 12px 62px;border-radius:0 0 26px 26px;display:flex;justify-content:center;gap:10px}
+.ng-head select{width:auto;border:0;border-radius:20px;background:#fff;color:#14532d;font-weight:700;padding:8px 14px;font-size:.95rem}
+.ng-box{background:#fff;border-radius:18px;padding:12px;margin-top:10px;box-shadow:0 3px 12px #14532d1a}
+.ng-hero{position:relative;margin-top:-48px;background:#fff;border-radius:18px;text-align:center;padding:15px;color:#5d7464;font-size:.82rem;box-shadow:0 3px 12px #14532d26}
+.ng-hero b{display:block;font-size:2.3rem;line-height:1.25;color:#14331f}
+.ng-cards{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.ng-cards div{background:#fff;border-radius:14px;padding:10px 12px;box-shadow:0 2px 8px #14532d14;border-left:4px solid #2f9e57}
+.ng-cards small,.ng-cards i{display:block;font-size:.72rem;color:#5d7464;font-style:normal}.ng-cards b{display:block;font-size:1.3rem;margin:2px 0}
+.ng-btns{display:flex;gap:8px;margin-top:10px}
+.ng-btn{flex:1;border-radius:12px;padding:11px 8px;text-align:center;font:inherit;font-weight:700;background:#fff;border:1.5px solid #14532d;color:#14532d;cursor:pointer}
+.ng-btn.f{background:#14532d;color:#fff}
+.ng-btn:disabled{opacity:.45}
+.ng-msg{margin:6px 0 0;font-size:.82rem;color:#5d7464;text-align:center;min-height:0}
+.ng-msg.err{color:#b3261e}
+.ng-t{width:100%;border-collapse:collapse;font-size:.85rem}
+.ng-t th{position:static;background:#dff0da;padding:8px 5px;font-size:.74rem;border:0;text-align:right;color:#14331f}
+.ng-t td{border:0;border-bottom:1px solid #edf2ec;padding:6px 5px;text-align:right;white-space:nowrap}
+.ng-t th:first-child,.ng-t td:first-child{text-align:left;font-weight:700}
+.ng-t .u{position:relative;text-align:left;width:34%}.ng-t .u span{position:absolute;left:0;top:4px;bottom:4px;background:#cdecc4;border-radius:4px}.ng-t .u em{position:relative;font-style:normal;padding-left:5px}
+.ng-t tr.hi .u span{background:#7fd08f}.ng-t tr.lo .u span{background:#ffd978}
+.ng-t tfoot td{background:#14532d;color:#fff;font-weight:700;padding:9px 5px;border:0}
+#month .ng-tbox{padding:0;overflow:hidden}
+details.ng-box>summary{font-weight:700;font-size:.92rem;cursor:pointer;padding:2px}
+details.ng-box[open]>summary{margin-bottom:8px}
+#mr_slot{font-size:.8rem}
+#month #mtview{display:none !important}
+#month #mr_rd{padding-left:4px;padding-right:4px}
+.ng-h{margin:0 0 8px;font-size:.95rem;color:#14532d;border-left:4px solid #2f9e57;padding-left:8px;display:flex;justify-content:space-between;font-weight:700}
+.ng-h i{font-size:.72rem;color:#5d7464;font-style:normal;font-weight:400}
+#bill .ng-t{font-size:.82rem}#bill .ng-t td,#bill .ng-t th{text-align:center;padding:5px 3px}
+#bill .ng-t td:first-child,#bill .ng-t th:first-child{text-align:left}
+#bill input[type=number]{border:1.5px solid #b5d6b6;border-radius:8px;text-align:center;padding:6px 3px;background:#fff;color:#14331f;font-weight:700;width:100%}
+#bill input::placeholder{color:#4f6a57;opacity:1;font-weight:400}
+#bill .ng-t input[type=number]{font-size:.76rem;padding:7px 0;letter-spacing:-.2px}
+#bill .ng-t{table-layout:auto}
+#bill #bbig{display:block;background:none;border:0;padding:0;margin:0;font-size:2.1rem;line-height:1.3;color:#14331f;font-weight:800}
+#bill #bpart{display:block;color:#b3261e}
+#set p.msg{margin:4px 0 0;min-height:0}
+#bill .au td{background:#e9f6e4}
+.ng-line{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:7px 2px;border-bottom:1px solid #edf2ec;font-size:.88rem}
+.ng-line b{white-space:nowrap}.ng-line input{max-width:130px;flex:none}
+.ng-line.net{background:#14532d;color:#fff;border-radius:10px;padding:10px;margin-top:6px;border:0;font-weight:700}
+.ng-two{display:flex;gap:8px;margin-bottom:6px}.ng-two div{flex:1;background:#e9f6e4;border-radius:12px;padding:10px 6px;text-align:center;font-size:.75rem}.ng-two b{display:block;font-size:1.25rem;color:#14532d;margin-top:3px}
+.ng-row{display:flex;align-items:center;gap:8px;justify-content:space-between}
+.ng-av{width:36px;height:36px;flex:none;border-radius:50%;background:#dff0da;display:flex;align-items:center;justify-content:center;font-weight:700}
+.ng-nm{flex:1;min-width:0;font-size:.9rem}.ng-nm b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ng-nm small{display:block;font-size:.72rem;color:#5d7464}
+.ng-sm{flex:none;border:1.5px solid #14532d;background:#fff;color:#14532d;border-radius:9px;padding:7px 9px;font:inherit;font-size:.75rem;font-weight:700;cursor:pointer}
+.ng-sm.del{border-color:#e3b4b0;color:#b3261e}
+#set .urow{border-bottom:1px solid #edf2ec;padding:9px 0;justify-content:flex-start}
+#set .ng-go{width:100%;border:0;background:none;font:inherit;font-weight:700;color:#14331f;display:flex;justify-content:space-between;padding:4px 2px;cursor:pointer}
+#set p.note{margin:8px 0 0;line-height:1.55}
+#set #u_form{margin-top:10px}#set #u_form .ng-btns{margin-top:10px}
+#set #ex_txt{width:100%;margin-top:8px;font-size:.72rem;border:1px solid #b5d6b6;border-radius:8px}
+#set #ge_card,#set #wa_card{display:none !important}
+/* home: large cards for reading-entry and view-only users */
+#home .ng-big{margin:calc(var(--u)*18) calc(var(--u)*14) 0;display:flex;flex-direction:column;gap:calc(var(--u)*22)}
+#home .ng-big button{height:calc(var(--u)*270);width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:calc(var(--u)*18);border:calc(var(--u)*4) solid #9fcde6;border-radius:calc(var(--u)*32);background:linear-gradient(180deg,#f4fbff,#d9ecfd);color:#0d1f55;font-weight:700}
+#home .ng-big button[hidden],#home .ng-big[hidden]{display:none}
+#home .ng-big svg{width:calc(var(--u)*140);height:calc(var(--u)*130)}
+#home .ng-big span{font-size:calc(var(--u)*52)}
+</style>
+<script>
+/* ---- update 2026-12-25 ---- */
+(function(){
+const H=(id,h)=>{ $(id).innerHTML=h; };
+const inr=(x,d)=>Number(x).toLocaleString('en-IN',{maximumFractionDigits:d||0,minimumFractionDigits:0});
+const money=x=>(x<0?'− ':'')+Math.abs(x).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
+const rupee=x=>'₹ '+Math.round(x).toLocaleString('en-IN');
+const dmy=k=>k.slice(8,10)+'-'+k.slice(5,7)+'-'+k.slice(0,4);
+const r3=x=>Math.round(x*1000)/1000;
+const num=id=>{ const x=$(id).value; return x===''?null:parseFloat(x); };
+EMN.forEach((n,i)=>{ MN[i]=n; });
+ROLES.admin='Admin'; ROLES.entry='Reading Entry'; ROLES.view='View only';
+
+/* ===================== Monthly Report ===================== */
+{
+  const sec=$('month'), ms=$('msel'), ys=$('ymsel'), mtv=$('mtview'), mtabs=$('mtabs'), grid=$('mt').parentNode, note=sec.querySelector('p.note'), oldRow=ms.closest('.row');
+  const head=document.createElement('div'); head.className='ng-head'; head.append(ms,ys); ms.setAttribute('aria-label','Month'); ys.setAttribute('aria-label','Year');
+  const body=document.createElement('div');
+  body.innerHTML='<div class="ng-hero" id="mr_hero"></div><div class="ng-cards" id="mr_cards"></div>'
+   +'<div class="ng-btns"><button type="button" class="ng-btn f" id="mr_pdf">Download PDF</button><button type="button" class="ng-btn" id="mr_xls">Download Excel</button></div><p class="ng-msg" id="mr_msg"></p>'
+   +'<div class="ng-box ng-tbox"><table class="ng-t" id="mr_t"></table></div>'
+   +'<details class="ng-box"><summary>Slot-wise Units (C1, C2, C4, C5)</summary><table class="ng-t" id="mr_slot"></table></details>'
+   +'<details class="ng-box" id="mr_rd"><summary>Readings (Admin only)</summary></details>';
+  sec.prepend(head,body); oldRow.remove();
+  note.textContent='Type in a white box and tap outside – it is saved automatically.';
+  $('mr_rd').append(mtabs,grid,note); sec.append(mtv);
+  $('mr_rd').addEventListener('toggle',()=>{ if($('mr_rd').open)monthTab(); });
+  const t=document.querySelector('#home .qt[data-go="month"] span'); if(t)t.textContent='Monthly Report';
+}
+function monthDays(mo){
+  const days={};
+  [...calc.keys()].filter(k=>mi(k)===mo).forEach(k=>{ const c=calc.get(k), d=k.slice(0,10);
+    const x=days[d]||(days[d]={d,E:0,J:0,N:0,s:[0,0,0,0,0]});
+    x.E+=c.E; x.J+=c.J; x.N=Math.max(x.N,c.N); c.AD.forEach((v,i)=>x.s[i]+=v); });
+  const list=Object.values(days).sort((a,b)=>a.d<b.d?-1:1); list.forEach(x=>x.pf=x.J?x.E/x.J:null); return list;
+}
+function monthTotals(list){
+  const T={E:0,J:0,N:0,s:[0,0,0,0,0]}; list.forEach(x=>{ T.E+=x.E; T.J+=x.J; T.N=Math.max(T.N,x.N); x.s.forEach((v,i)=>T.s[i]+=v); }); T.pf=T.J?T.E/T.J:null; return T;
+}
+const pf=v=>v==null?'–':v.toFixed(2);
+function renderReport(){
+  const mo=+$('msel').value, list=monthDays(mo), T=monthTotals(list);
+  $('mr_pdf').disabled=$('mr_xls').disabled=!list.length;
+  $('mr_rd').hidden=roleOf()!=='admin';
+  if(!list.length){ H('mr_hero','TOTAL UNITS<b>–</b>No readings for this month'); H('mr_cards',''); H('mr_t',''); H('mr_slot',''); return; }
+  const pick=(f,better)=>list.reduce((a,x)=>better(f(x),f(a))?x:a);
+  const hi=pick(x=>x.E,(a,b)=>a>b), lo=pick(x=>x.E,(a,b)=>a<b), md=pick(x=>x.N,(a,b)=>a>b);
+  H('mr_hero','TOTAL UNITS<b>'+inr(T.E)+'</b>'+dmy(list[0].d)+' to '+dmy(list[list.length-1].d)+' · '+list.length+(list.length>1?' Days':' Day'));
+  const card=(a,b,c)=>'<div><small>'+a+'</small><b>'+b+'</b><i>'+c+'</i></div>';
+  H('mr_cards',card('Daily Average',inr(T.E/list.length),'Units / Day')+card('Total KVAH',inr(T.J),'KVAH')+card('Average PF',pf(T.pf),'Power Factor')+card('Maximum MD',inr(md.N)+' KVA','Date: '+dmy(md.d))+card('Highest Day',inr(hi.E),dmy(hi.d))+card('Lowest Day',inr(lo.E),dmy(lo.d)));
+  H('mr_t','<thead><tr><th>Date</th><th style="text-align:left">Units</th><th>KVAH</th><th>PF</th><th>MD</th></tr></thead><tbody>'
+   +list.map(x=>'<tr class="'+(x===hi?'hi':x===lo?'lo':'')+'"><td>'+x.d.slice(8)+'-'+x.d.slice(5,7)+'</td><td class="u"><span style="width:'+(hi.E?Math.round(x.E/hi.E*100):0)+'%"></span><em>'+inr(x.E)+'</em></td><td>'+inr(x.J)+'</td><td>'+pf(x.pf)+'</td><td>'+inr(x.N)+'</td></tr>').join('')
+   +'</tbody><tfoot><tr><td>Total</td><td style="text-align:left">'+inr(T.E)+'</td><td>'+inr(T.J)+'</td><td>'+pf(T.pf)+'</td><td>'+inr(T.N)+'</td></tr></tfoot>');
+  const S=[0,1,3,4];
+  H('mr_slot','<thead><tr><th>Date</th>'+S.map(i=>'<th>C'+(i+1)+'</th>').join('')+'</tr></thead><tbody>'+list.map(x=>'<tr><td>'+x.d.slice(8)+'-'+x.d.slice(5,7)+'</td>'+S.map(i=>'<td>'+inr(x.s[i])+'</td>').join('')+'</tr>').join('')+'</tbody><tfoot><tr><td>Total</td>'+S.map(i=>'<td>'+inr(T.s[i])+'</td>').join('')+'</tr></tfoot>');
+}
