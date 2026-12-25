@@ -1,0 +1,89 @@
+
+  const form=['u_name','u_mail','u_pin','u_role'].map(i=>$(i).closest('label'));
+  const usr=$('usr_card'), list=$('usr_list'), save=$('u_save'), msg=$('u_msg'), rcn=$('rc_note'), rcb=$('rc_new');
+  usr.className='ng-box'; usr.innerHTML='<div class="ng-h">Users <i>Max 20</i></div>';
+  const add=document.createElement('div'); add.className='ng-btns'; add.innerHTML='<button type="button" class="ng-btn f" id="u_add">+ Add User</button>';
+  const box=document.createElement('div'); box.id='u_form'; box.hidden=true;
+  const g=document.createElement('div'); g.className='grid w'; g.append(...form);
+  ['Name','Gmail (for Drive sharing)','PIN (4+ digits)','Role'].forEach((t,i)=>{ form[i].firstChild.textContent=t; });
+  const sel=form[3].querySelector('select'); sel.options[0].textContent='View only'; sel.options[1].textContent='Reading Entry';
+  const br=document.createElement('div'); br.className='ng-btns'; save.className='ng-btn f'; save.textContent='Save User'; br.append(save); box.append(g,br);
+  const n=document.createElement('p'); n.className='note'; n.innerHTML='<b>Admin (1):</b> Full edit<br><b>Reading Entry (max 5):</b> New day’s reading only<br><b>Others:</b> View only · Tap a name to edit';
+  usr.append(list,add,box,msg,n);
+  $('u_add').onclick=()=>{ box.hidden=!box.hidden; if(!box.hidden){ $('u_name').value=''; $('u_mail').value=''; $('u_pin').value=''; $('u_role').value='view'; msg.textContent=''; $('u_name').focus(); } };
+  drCard.className='ng-box'; drCard.querySelector('h2').outerHTML='<div class="ng-h">Google Drive Sync</div>';
+  $('dr_note').innerHTML='All data is saved in Google Drive: folder <b>PMP EB Reading</b>, file <b>eb_data.json</b>. All phones share this one file.';
+  $('dr_new').textContent='Google Sign-in – New File (Admin)'; $('dr_old').textContent='Google Sign-in – Join Shared File'; $('dr_sync').textContent='Sync Now'; $('dr_off').textContent='Disconnect';
+  drCard.querySelectorAll('.btn').forEach(b=>{ b.className=b.id==='dr_sync'?'ng-btn f':'ng-btn'; }); drCard.querySelector('.row').style.cssText='flex-direction:column;align-items:stretch';
+  const bkc=$('bk_card'); bkc.className='ng-box';
+  const ex=$('ex_btn'), im=$('im_btn'), txt=$('ex_txt'); ex.className=im.className='ng-btn'; ex.textContent='Export Backup'; im.textContent='Restore Backup';
+  rcb.className='ng-btn'; rcb.textContent='New Recovery Code'; txt.rows=3; txt.placeholder='Backup text appears here. To restore, paste the backup text here and tap Restore Backup.';
+  bkc.innerHTML='<div class="ng-h">Backup &amp; Security <i>Admin only</i></div>';
+  const b1=document.createElement('div'); b1.className='ng-btns'; b1.append(ex,im); const b2=document.createElement('div'); b2.className='ng-btns'; b2.append(rcb); rcn.style.margin='8px 0 0';
+  bkc.append(b1,txt,b2,rcn);
+}
+const MSG=[['Drive ஒத்திசைவு…','Drive: syncing…'],['Drive: ஒத்திசைந்தது ✓','Drive: Synced ✓'],['Drive பிழை:','Drive error:'],['Drive இணைக்கப்பட்டுள்ளது ✓','Drive connected ✓'],['புதிய முறை: Google உள்நுழைவு மூலம் Drive-ஐ மீண்டும் இணைக்கவும்','Please connect Drive again with Google Sign-in'],['புதிய கோப்பை தலைமை (Admin) மட்டுமே உருவாக்கலாம்','Only the Admin can create a new file'],['Google உள்நுழைவு / Drive தேடல்…','Google Sign-in / searching Drive…'],['புதிய Drive கோப்பு உருவாக்கப்பட்டது (PMP EB Reading ஃபோல்டர்) ✓','New Drive file created (PMP EB Reading folder) ✓'],['Drive கோப்பு இணைக்கப்பட்டது ✓','Drive file connected ✓'],['பிழை:','Error:'],['துண்டிக்கப்பட்டது','Disconnected']];
+new MutationObserver(()=>{ const e=$('dr_msg'); let t=e.textContent; MSG.forEach(([a,z])=>{ t=t.split(a).join(z); }); if(t!==e.textContent)e.textContent=t; }).observe($('dr_msg'),{childList:true,characterData:true,subtree:true});
+renderUsers=function(){
+  const L=$('usr_list'), initial=n=>esc((String(n).trim()[0]||'?').toUpperCase());
+  L.innerHTML=users.map(u=>'<div class="urow" data-id="'+esc(u.id)+'"><div class="ng-av">'+initial(u.name)+'</div><div class="ng-nm"><b>'+esc(u.name)+'</b><small>'+ROLES[u.role]+'</small></div><button type="button" class="ng-sm" data-pin="'+esc(u.id)+'">Change PIN</button>'+(u.role==='admin'?'<span style="width:32px"></span>':'<button type="button" class="ng-sm del" aria-label="Delete" data-del="'+esc(u.id)+'">✕</button>')+'</div>').join('');
+  const ad=users.find(x=>x.role==='admin'); $('rc_note').textContent=ad&&ad.rc?'✓ Admin recovery code is set (a new code cancels the old one).':'⚠ No Admin recovery code yet – create one and write it down.';
+  const edit=u=>{ $('u_form').hidden=false; $('u_name').value=u.name; $('u_mail').value=u.mail||''; $('u_role').value=u.role==='admin'?'view':u.role; $('u_pin').value=''; $('u_msg').className='msg'; $('u_msg').textContent=u.name+' – enter a new PIN and tap Save User'; };
+  L.querySelectorAll('[data-pin]').forEach(b=>b.onclick=e=>{ e.stopPropagation(); const u=users.find(x=>x.id===b.dataset.pin); if(u){ edit(u); $('u_pin').focus(); } });
+  L.querySelectorAll('[data-del]').forEach(b=>b.onclick=e=>{ e.stopPropagation(); const u=users.find(x=>x.id===b.dataset.del); if(u&&confirm('Delete '+u.name+'?')){ users=users.filter(x=>x!==u); saveUsers(); renderUsers(); } });
+  L.querySelectorAll('.urow').forEach(r=>r.onclick=()=>{ const u=users.find(x=>x.id===r.dataset.id); if(u&&u.role!=='admin'){ edit(u); $('u_msg').textContent=''; } });
+  $('rc_new').onclick=()=>{ if(ad&&confirm('Create a new recovery code? The old code will stop working.'))newRecovery(ad); };
+};
+saveUserForm=function(){
+  const n=$('u_name').value.trim(), p=$('u_pin').value.trim(), role=$('u_role').value, m=$('u_msg'); m.className='msg err';
+  if(!n){ m.textContent='Enter a name'; return; }
+  let u=users.find(x=>x.name.toLowerCase()===n.toLowerCase());
+  if(u&&u.role==='admin'){ if(p.length<4){ m.textContent='PIN must be 4+ digits'; return; } u.pin=hashPin(u.name,p); saveUsers(); m.className='msg'; m.textContent='Admin PIN changed'; $('u_pin').value=''; return; }
+  if(!u&&users.length>=20){ m.textContent='Maximum 20 users'; return; }
+  if(role==='entry'&&users.filter(x=>x.role==='entry'&&x!==u).length>=5){ m.textContent='Maximum 5 Reading Entry users'; return; }
+  const mail=$('u_mail').value.trim().toLowerCase(); if(mail&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail)){ m.textContent='Gmail address is not correct'; return; }
+  if((!u||p)&&p.length<4){ m.textContent='PIN must be 4+ digits'; return; }
+  if(!u){ u={id:'u'+Date.now().toString(36),name:n,role}; users.push(u); }
+  u.role=role; if(mail)u.mail=mail; if(p)u.pin=hashPin(u.name,p);
+  saveUsers(); renderUsers(); m.className='msg'; m.textContent='Saved ✓'; $('u_name').value=''; $('u_pin').value=''; $('u_mail').value=''; $('u_form').hidden=true;
+  if(mail&&cfg.drive&&cfg.fid){ m.textContent='Saved ✓ – sharing Drive file…'; call('driveShare',{id:cfg.fid,email:mail}).then(r=>{ m.className='msg'+(r&&r.error?' err':''); m.textContent=(r&&r.error)?('Saved; Drive sharing error: '+r.error):('Saved ✓ – Drive file shared with '+mail); }); }
+};
+function meCard(){
+  const r=roleOf(), name=(ME&&ME.name)||(profile.name||'P');
+  $('me_line').textContent=name; $('me_role').textContent=ROLES[r]+' (You)'; $('me_av').textContent=(name.trim()[0]||'?').toUpperCase();
+}
+
+/* ===================== Home for other users ===================== */
+{
+  const qa=document.querySelector('#home .qa'), big=document.createElement('div'); big.className='ng-big'; big.hidden=true;
+  big.innerHTML='<button type="button" id="ng_new"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="47" style="fill:#168c2c"/><path d="M50 23V77M23 50H77" stroke="#fff" stroke-width="13" stroke-linecap="round"/></svg><span>New Reading</span></button>'
+   +'<button type="button" id="ng_sync"><svg viewBox="0 0 120 96"><path d="M32 82C14 82 4 70 4 58c0-12 9-22 21-22C28 20 42 10 58 10c18 0 32 12 34 29 14 1 24 9 24 22 0 12-10 21-24 21z" style="fill:#1565d8"/><path d="M60 70V40M46 53L60 39l14 14" stroke="#fff" stroke-width="9" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Cloud Sync</span></button>';
+  qa.after(big);
+  $('ng_new').onclick=()=>{ navigated=true; openTab('entry'); };
+  $('ng_sync').onclick=()=>$('hm_sync').click();
+}
+function homeRole(){
+  const r=roleOf(); document.querySelector('#home .qa').hidden=r!=='admin';
+  document.querySelector('#home .ng-big').hidden=r==='admin'; $('ng_new').hidden=r!=='entry';
+}
+/* home estimate: EB only (no solar / OA); monthly demand charge and meter rent are added day by day */
+window.homeEstimate=function(mo,units,slots,md,dayNo){
+  const R=ratesFor(mo), share=Math.min(1,dayNo/new Date(Y0,mo+1,0).getDate());
+  const gross=[slots[0],slots[1],0,Math.max(0,units-slots[0]-slots[1]-slots[4]),slots[4]];
+  const B=computeBill({gross,solar:[0,0,0,0,0],recMD:md,san:R.sm,oa:0,rates:R});
+  const tax=(B.netTot*R.ind+B.peakNet*R.peak+B.rec*R.dem*share)*R.tax/100;
+  return Math.round(B.eTot+(B.dem+B.levy+B.rent)*share+tax);
+};
+const oldUpdateHome=updateHome; updateHome=function(){
+  oldUpdateHome(); homeRole();
+  const k=lastKey(); if(!k)return; const c=calc.get(k), mo=mi(k), md=Math.max(...[...calc.keys()].filter(x=>mi(x)===mo).map(x=>calc.get(x).N));
+  $('hm_bill').textContent=homeEstimate(mo,c.F,c.AI,md,+k.slice(8,10)).toLocaleString('en-IN');
+};
+const oldApplyRole=applyRole; applyRole=function(){ oldApplyRole(); meCard(); homeRole(); };
+const oldRefreshAll=refreshAll; refreshAll=function(r){ oldRefreshAll(r); if(!$('month').hidden)renderReport(); };
+const oldOpenTab=openTab; openTab=function(t){ oldOpenTab(t); if(document.body.dataset.tab==='month'){ $('tb_title').textContent='Monthly Report'; buildMonth(); } if(t==='set')meCard(); };
+setM(+$('msel').value); setB(+$('bsel').value||0);
+homeRole();
+})();
+</script>
+@@@END@@@
