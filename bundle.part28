@@ -1,0 +1,138 @@
+let cd='', cs=1, today='';
+/* reading is taken when the shift ends, so pick the shift that has just finished */
+function pickNow(){ const n=new Date(), h=n.getHours(), t=dkey(n);
+  if(h>=14&&h<22){cd=t;cs=1;} else if(h>=22){cd=t;cs=2;} else if(h<6){cd=addD(t,-1);cs=2;} else {cd=addD(t,-1);cs=3;} today=dayOf(Date.now()); }
+const recKey=()=>'cmp:'+cd+':'+cs;
+function neighbours(){ const all=readings(), k=recKey(); return {prev:all.filter(r=>r.k<k).pop(),next:all.find(r=>r.k>k)}; }
+function fillCm(){
+  const rec=bills[recKey()], {prev}=neighbours(), lock=isView()||(!!rec&&!isAdm());
+  $('cm_date').textContent=cd.split('-').reverse().join('/');
+  $('cm_next').disabled=cd>=today;
+  box.querySelectorAll('[data-s]').forEach(b=>b.className=+b.dataset.s===cs?'on':'');
+  ['a','b'].forEach(c=>FL.forEach(([n,i])=>{ const e=$('cm_'+c+i); e.value=rec&&rec[c][i]!=null?rec[c][i]:''; e.disabled=lock; $('cm_o'+c+i).textContent=prev&&prev.v[c][i]!=null?prev.v[c][i]:''; }));
+  $('cm_save').hidden=lock; const m=$('cm_msg'); m.className='ms'; m.textContent=rec&&lock&&!isView()?'Already saved. Only the Admin can change it.':rec?'Saved':'';
+}
+/* number of shift hours between two readings */
+function span(a,b){ const at=(d,s)=>Math.round((new Date(d+'T12:00')-new Date('2026-01-01T12:00'))/864e5)*24+[0,8.5,17,24][s]; return at(b.d,b.s)-at(a.d,a.s); }
+function saveCm(){
+  if(isView())return; if(bills[recKey()]&&!isAdm())return;
+  const m=$('cm_msg'), fail=t=>{ m.className='ms err'; m.textContent='Not saved – '+t; };
+  const rec={}; ['a','b'].forEach(c=>rec[c]=FL.map(([n,i])=>{ const v=$('cm_'+c+i).value; return v===''?null:parseFloat(v); }));
+  if(['a','b'].some(c=>rec[c].slice(0,3).some(v=>v==null)))return fail('fill Running, Loading and Load/Unload for both compressors');
+  const {prev,next}=neighbours(), bad=[];
+  ['a','b'].forEach((c,x)=>{ const nm='Comp '+(x+1)+' ';
+    [0,1,2].forEach(i=>{ if(prev&&rec[c][i]<prev.v[c][i])bad.push(nm+FL[i][0]+' is less than the previous reading '+prev.v[c][i]);
+      if(next&&rec[c][i]>next.v[c][i])bad.push(nm+FL[i][0]+' is more than the next reading '+next.v[c][i]); });
+    if(prev){ const max=span(prev,{d:cd,s:cs})+1, run=rec[c][0]-prev.v[c][0], load=rec[c][1]-prev.v[c][1];
+      if(run>max)bad.push(nm+'ran '+run+' hours, only '+(max-1)+' hours have passed');
+      if(load>run+1)bad.push(nm+'Loading hours are more than Running hours'); }
+    if(rec[c][1]>rec[c][0])bad.push(nm+'Loading is more than Running');
+  });
+  const write=()=>{ put(recKey(),rec); paint(); fillCm(); $('cm_msg').textContent='Saved ✓'; };
+  if(!bad.length)return write();
+  if(!isAdm())return fail(bad.join('; '));
+  pop('<h2>Check the reading</h2><p>'+bad.join('<br>')+'</p><p>Save it anyway?</p>',()=>{ write(); });
+}
+$('cm_save').onclick=saveCm;
+box.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{ cs=+b.dataset.s; fillCm(); });
+$('cm_prev').onclick=()=>{ cd=addD(cd,-1); fillCm(); };
+$('cm_next').onclick=()=>{ if(cd<today){ cd=addD(cd,1); fillCm(); } };
+
+function paint(){ powerButtons(); homeCards(); if(window.monthExtras)monthExtras(); }
+window.paintExtras=paint;
+const oU=updateHome; updateHome=function(){ oU(); paint(); };
+const oR=refreshAll; refreshAll=function(r){ oR(r); paint(); if(!$('entry').hidden&&!box.contains(document.activeElement)&&![...box.querySelectorAll('input')].some(e=>e.value!==''&&!bills[recKey()]))fillCm(); };
+const oA=applyRole; applyRole=function(){ oA(); paint(); fillCm(); };
+const oO=openTab; openTab=function(t){ oO(t); if(document.body.dataset.tab==='entry'){ pickNow(); fillCm(); } paint(); };
+setInterval(()=>{ if(!document.hidden){ powerButtons(); homeCards(); } },30000);
+pickNow(); fillCm(); paint();
+})();
+</script>
+
+<script>
+/* ---- update 2026-12-26: Monthly Report with Month / Year (old Analysis) ---- */
+(function(){
+const P2=n=>String(n).padStart(2,'0');
+function tabs(sec){ const d=document.createElement('div'); d.className='mytabs';
+  d.innerHTML='<button type="button">Month</button><button type="button">Year</button>';
+  const [m,y]=d.children; (sec==='month'?m:y).className='on';
+  m.onclick=()=>openTab('month'); y.onclick=()=>openTab('sum'); return d; }
+const head=$('month').querySelector('.ng-head'), t1=tabs('month'); t1.style.margin='10px 0'; head.before(t1);
+$('sum').prepend(tabs('sum'));
+/* power cut and compressor totals of the chosen month */
+const ex=document.createElement('div'); ex.id='mr_ex'; const rd=$('mr_rd'); rd.before(ex);
+window.monthExtras=function(){
+  if($('month').hidden)return;
+  const mo=+$('msel').value, pre=(Y0+Math.floor(mo/12))+'-'+P2(mo%12+1), D=pcDays();
+  const pd=Object.keys(D).filter(d=>d.startsWith(pre)).sort();
+  let h='';
+  if(pd.length){ h+='<div class="cp"><h3><span>⚡ Power Cut</span><span>'+pcDur(pd.reduce((a,d)=>a+D[d].min,0))+'</span></h3><table><thead><tr><th>Date</th><th>Times</th><th>Duration</th></tr></thead><tbody>'
+    +pd.map(d=>'<tr><td>'+d.slice(8)+'-'+d.slice(5,7)+'</td><td>'+D[d].n+'</td><td>'+pcDur(D[d].min)+'</td></tr>').join('')+'</tbody></table></div>'; }
+  const cd=[...new Set(cmpRead().filter(r=>r.d.startsWith(pre)).map(r=>r.d))].sort();
+  if(cd.length){ const f=v=>v==null?'–':v;
+    h+='<div class="cp"><h3><span>Compressor</span><span>Run / Load Hrs</span></h3><table><thead><tr><th>Date</th><th>Comp 1<br>Run</th><th>Comp 1<br>Load</th><th>Comp 2<br>Run</th><th>Comp 2<br>Load</th></tr></thead><tbody>'
+    +cd.map(d=>{ const r=cmpDay(d); return '<tr><td>'+d.slice(8)+'-'+d.slice(5,7)+'</td><td>'+f(r.m[0].run)+'</td><td>'+f(r.m[0].load)+'</td><td>'+f(r.m[1].run)+'</td><td>'+f(r.m[1].load)+'</td></tr>'; }).join('')+'</tbody></table></div>'; }
+  ex.innerHTML=h;
+};
+const oB=buildMonth; buildMonth=function(){ oB(); monthExtras(); };
+const oO=openTab; openTab=function(t){ oO(t);
+  if(t==='sum'&&document.body.dataset.tab==='sum'){ document.body.dataset.tab='month'; $('tb_title').textContent='Monthly Report'; }
+  if(t==='month')monthExtras(); };
+})();
+</script>
+
+<script>
+/* ---- update 2026-12-26: Excel Export / Import (with formulas) ---- */
+(function(){
+const P2=n=>String(n).padStart(2,'0');
+const COL=i=>(i>=26?String.fromCharCode(64+Math.floor(i/26)):'')+String.fromCharCode(65+i%26);
+const serial=(y,m,d,h,mi)=>Date.UTC(y,m-1,d,h||0,mi||0)/864e5+25569;
+const fromSerial=v=>new Date(Math.round((v-25569)*1440)*60000);
+const isN=v=>typeof v==='number'&&isFinite(v);
+
+/* ----- small workbook writer ----- */
+/* styles: font(0 Arial,1 Narrow,2 Narrow bold), fill(0 none,2 green,3 grey,4 orange), number format */
+const NF=['General','0.00','0','0.0000','0.000','d/m/yyyy','#,##0','"Rs." #,##0.00','#,##0.00','d/m/yyyy hh:mm'];
+const ST=[[0,0,0]]; const st=(font,fill,fmt)=>{ let i=ST.findIndex(s=>s[0]===font&&s[1]===fill&&s[2]===fmt); if(i<0){ ST.push([font,fill,fmt]); i=ST.length-1; } return i; };
+const G=(f)=>st(0,2,f||0), W=(f)=>st(0,0,f||0), H=st(1+1,3,0), T=st(1,0,0), TB=st(2,0,0), N=f=>st(1,0,f), NB=(f,fill)=>st(2,fill||0,f);
+const sheet=name=>({name,cells:{},cols:[],merges:[],set(ref,v,s){ this.cells[ref]=typeof v==='string'&&v[0]==='='?{f:v.slice(1),s}:{v,s}; }});
+function calcBook(sheets){
+  const by={}; sheets.forEach(s=>by[s.name]=s); const memo=new Map();
+  const val=(sn,ref)=>{ const k=sn+'!'+ref; if(memo.has(k))return memo.get(k); const c=by[sn]&&by[sn].cells[ref]; let v=0;
+    if(c){ if(c.f!=null){ memo.set(k,0); v=run(sn,c.f); c.r=v; } else v=isN(c.v)?c.v:0; } memo.set(k,v); return v; };
+  const colNo=a=>[...a].reduce((t,ch)=>t*26+ch.charCodeAt(0)-64,0)-1;
+  const run=(sn,f)=>{ const js=f.replace(/(?:'([^']+)'!)?\b([A-Z]{1,2})(\d+)(?::([A-Z]{1,2})(\d+))?\b/g,(m,s,a,r,b,r2_)=>{
+      const q=JSON.stringify(s||sn); if(!b)return 'v('+q+',"'+a+r+'")';
+      const l=[]; for(let c=colNo(a);c<=colNo(b);c++)for(let i=+r;i<=+r2_;i++)l.push('v('+q+',"'+COL(c)+i+'")'); return l.join(','); })
+    .replace(/\bSUM\(/g,'S(').replace(/\bMAX\(/g,'Math.max(').replace(/\bMIN\(/g,'Math.min(').replace(/\bROUND\(/g,'R(');
+    return Function('v','S','R','return ('+js+')')(val,(...a)=>a.reduce((x,y)=>x+y,0),(x,n)=>{ const p=Math.pow(10,n); return Math.sign(x)*Math.round(Math.abs(x)*p+1e-7)/p; }); };
+  sheets.forEach(s=>Object.keys(s.cells).forEach(r=>val(s.name,r)));
+}
+function xlsx(sheets){
+  calcBook(sheets);
+  const x=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  const hd='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>', ns='xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"', rel='http://schemas.openxmlformats.org/officeDocument/2006/relationships', ct='application/vnd.openxmlformats-officedocument.spreadsheetml.';
+  const rc=ref=>{ const m=ref.match(/^([A-Z]+)(\d+)$/); return [+m[2],[...m[1]].reduce((t,c)=>t*26+c.charCodeAt(0)-64,0)]; };
+  const xmlOf=s=>{ const rows={}; Object.keys(s.cells).forEach(r=>{ const [row,col]=rc(r); (rows[row]=rows[row]||[]).push([col,r]); });
+    const data=Object.keys(rows).map(Number).sort((a,b)=>a-b).map(n=>'<row r="'+n+'">'+rows[n].sort((a,b)=>a[0]-b[0]).map(([c,ref])=>{ const k=s.cells[ref], a=' r="'+ref+'" s="'+(k.s||0)+'"';
+      if(k.f!=null)return '<c'+a+'><f>'+x(k.f)+'</f>'+(isN(k.r)?'<v>'+k.r+'</v>':'')+'</c>';
+      if(k.v==null||k.v==='')return '<c'+a+'/>';
+      return isN(k.v)?'<c'+a+'><v>'+k.v+'</v></c>':'<c'+a+' t="inlineStr"><is><t>'+x(k.v)+'</t></is></c>'; }).join('')+'</row>').join('');
+    return hd+'<worksheet '+ns+'>'+(s.cols.length?'<cols>'+s.cols.map((w,i)=>'<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+w+'" customWidth="1"/>').join('')+'</cols>':'')+'<sheetData>'+data+'</sheetData>'+(s.merges.length?'<mergeCells count="'+s.merges.length+'">'+s.merges.map(m=>'<mergeCell ref="'+m+'"/>').join('')+'</mergeCells>':'')+'</worksheet>'; };
+  const font=(n,b)=>'<font>'+(b?'<b/>':'')+'<sz val="'+(n==='Arial'?11:12)+'"/><name val="'+n+'"/></font>', fill=c=>'<fill><patternFill patternType="solid"><fgColor rgb="'+c+'"/></patternFill></fill>';
+  const styles=hd+'<styleSheet '+ns+'><numFmts count="'+NF.length+'">'+NF.map((f,i)=>'<numFmt numFmtId="'+(164+i)+'" formatCode="'+x(f)+'"/>').join('')+'</numFmts><fonts count="3">'+font('Arial')+font('Arial Narrow')+font('Arial Narrow',1)+'</fonts><fills count="5"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>'+fill('FFC2D69B')+fill('FFC0C0C0')+fill('FFE36C09')+'</fills><borders count="2"><border/><border>'+['left','right','top','bottom'].map(e=>'<'+e+' style="thin"><color auto="1"/></'+e+'>').join('')+'</border></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="'+ST.length+'">'+ST.map((s,i)=>'<xf xfId="0" fontId="'+s[0]+'" fillId="'+s[1]+'" borderId="'+(i?1:0)+'" numFmtId="'+(s[2]?164+s[2]:0)+'" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"/>').join('')+'</cellXfs></styleSheet>';
+  return zip([['[Content_Types].xml',hd+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="'+ct+'sheet.main+xml"/>'+sheets.map((s,i)=>'<Override PartName="/xl/worksheets/sheet'+(i+1)+'.xml" ContentType="'+ct+'worksheet+xml"/>').join('')+'<Override PartName="/xl/styles.xml" ContentType="'+ct+'styles+xml"/></Types>'],
+    ['_rels/.rels',hd+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="'+rel+'/officeDocument" Target="xl/workbook.xml"/></Relationships>'],
+    ['xl/workbook.xml',hd+'<workbook '+ns+' xmlns:r="'+rel+'"><sheets>'+sheets.map((s,i)=>'<sheet name="'+x(s.name)+'" sheetId="'+(i+1)+'" r:id="rId'+(i+1)+'"/>').join('')+'</sheets><calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>'],
+    ['xl/_rels/workbook.xml.rels',hd+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+sheets.map((s,i)=>'<Relationship Id="rId'+(i+1)+'" Type="'+rel+'/worksheet" Target="worksheets/sheet'+(i+1)+'.xml"/>').join('')+'<Relationship Id="rId99" Type="'+rel+'/styles" Target="styles.xml"/></Relationships>'],
+    ['xl/styles.xml',styles],...sheets.map((s,i)=>['xl/worksheets/sheet'+(i+1)+'.xml',xmlOf(s)])]);
+}
+
+/* ----- bill values (same as the Bill Calculation page) ----- */
+const REG=['c','c1','c2','c5','h'], RN=['KWH','C1','C2','C5','KVAH'];
+const regVal=(p,k)=>k==='c'?p.c:k==='h'?p.h:p.s[{c1:0,c2:1,c5:4}[k]];
+const r3=x=>Math.round(x*1000)/1000;
+function billInfo(mo){
+  const ks=[...calc.keys()].filter(k=>mi(k)===mo); if(!ks.length)return null;
+  const b=bills[bk(mo)]||{}, first=calc.get(ks[0]), last=calc.get(ks[ks.length-1]), M=multOn(bk(mo)+'-31');
+  const rd=b.rd||{}, prevRd=(bills[mo>0?bk(mo-1):'']||{}).rd||{}, g=b.g||[];
