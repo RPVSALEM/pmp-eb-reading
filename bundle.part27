@@ -1,0 +1,188 @@
+
+<style>
+/* 2026-12-26: Bill page - folded sections */
+#bill details.ng-box>summary{color:#14532d;border-left:4px solid #2f9e57;padding:4px 8px;font-size:.95rem;display:flex;justify-content:space-between;list-style:none}
+#bill details.ng-box>summary::-webkit-details-marker{display:none}
+#bill details.ng-box>summary::after{content:"▸";color:#2f9e57}
+#bill details.ng-box[open]>summary::after{content:"▾"}
+</style>
+<script>
+(function(){
+const body=$('bl_body');
+const fold=el=>{
+  const box=el.closest('.ng-box'); if(box.tagName==='DETAILS')return box;
+  const h=box.querySelector('.ng-h'), d=document.createElement('details'), s=document.createElement('summary');
+  d.className='ng-box'; s.textContent=h.textContent; h.remove();
+  d.append(s,...box.childNodes); box.replaceWith(d); return d;
+};
+const readings=fold($('rd_c0')), solar=fold($('b_s0')), rate=fold($('b_sr')), details=fold($('bt'));
+const oa=$('b_oa0').closest('details'), savings=$('bsol').closest('.ng-box');
+body.prepend(details,savings,readings,solar,rate,oa,$('bsave').parentNode,$('bmsg'));
+const old=buildBill;
+buildBill=function(){
+  old();
+  const b=bills[bkey()]||{}, g=b.g||[];
+  const typed=['c0','c1','c10','c11','c20','c21','c50','c51'].some(x=>$('rd_'+x).value!=='');
+  /* EB units saved by the earlier version: show a KWH total that matches them */
+  if(!typed&&!b.rd&&[0,1,3,4].every(i=>g[i]!=null))
+    $('ru_c').textContent=(g[0]+g[1]+g[3]+g[4]).toLocaleString('en-IN',{maximumFractionDigits:1});
+  const n=$('bsol').querySelector('p.note'); if(n)n.textContent='Open "Solar Units" and "Solar Rate & Commission" below and enter them.';
+};
+})();
+</script>
+
+<style>
+/* 2026-12-26: Compressor, Power Cut */
+.cp{background:#fff;border:1px solid #8fcf7a;border-radius:10px;overflow:hidden;margin:10px 0;color:#0d1b4c;text-align:left}
+#home .cp{margin:8px 5px}
+.cp[hidden]{display:none}
+.cp h3{margin:0;background:#11761f;color:#fff;font-size:15px;padding:8px 12px;display:flex;justify-content:space-between;gap:8px}
+.cp table{width:100%;border-collapse:collapse;text-align:center;font-size:13px;table-layout:fixed}
+.cp th{font-size:10.5px;color:#4a5a50;padding:6px 1px;font-weight:600;line-height:1.2}
+.cp td{padding:6px 1px;border-top:1px solid #e2efdc;font-weight:700;font-size:13.5px;overflow:hidden}
+.cp .nt{font-size:11.5px;color:#55655b;padding:6px 10px;margin:0}
+.cp .pc{display:flex;gap:8px;padding:8px}
+.cp .pc div{flex:1;border:1px solid #f0b54a;background:#fff3dc;border-radius:8px;text-align:center;padding:6px;font-size:12px}
+.cp .pc b{display:block;font-size:19px}
+.cp .dr{display:flex;gap:6px;align-items:center;padding:8px 10px 0}
+.cp .dr b{flex:1;text-align:center}
+.cp .dr button{border:1.5px solid #14532d;background:#fff;color:#14532d;border-radius:8px;padding:6px 14px;font-weight:700}
+.cp .tabs{display:flex;gap:6px;padding:8px 10px 4px}
+.cp .tabs button{flex:1;border:1.5px solid #14532d;border-radius:8px;padding:6px 2px;font-weight:700;font-size:13px;color:#14532d;background:#fff}
+.cp .tabs small{display:block;font-weight:500;font-size:10.5px}
+.cp .tabs button.on{background:#14532d;color:#fff}
+.cp .fg{display:grid;grid-template-columns:78px minmax(0,1fr) minmax(0,1fr);gap:8px;padding:8px 10px;align-items:center;font-size:13px;font-weight:600}
+.cp .fg .h{text-align:center;color:#14532d;font-size:14px}
+.cp .fg label{margin:0;border:1.5px solid #b9d9b0;border-radius:8px;padding:4px 8px;min-width:0;display:block}
+.cp .fg input{border:0;padding:2px 0;width:100%;min-width:0;font-size:17px;font-weight:700;background:none;color:#0d1b4c;margin:0}
+.cp .fg small{display:block;font-size:11px;color:#9aa89f;font-weight:500;min-height:14px}
+.cp .sv{display:block;width:calc(100% - 20px);margin:4px 10px 10px;border:0;border-radius:10px;padding:13px;background:#14532d;color:#fff;font-weight:800;font-size:16px}
+.cp .sv[hidden]{display:none}
+.cp .ms{padding:0 10px 10px;margin:0;font-weight:700;font-size:13px;color:#14532d}
+.cp .ms.err{color:#b42318}
+.rpop input[type=time]{width:100%;font-size:1.5rem;padding:10px;text-align:center}
+.pl{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-top:1px solid #eee;text-align:left;font-size:14px}
+#home .ng-big.row{flex-direction:row;gap:calc(var(--u)*14)}
+#home .ng-big.row button{flex:1;min-width:0;height:calc(var(--u)*300);padding:0 2px}
+#home .ng-big.row span{font-size:calc(var(--u)*36);white-space:nowrap}
+#home .ng-big.row svg{width:calc(var(--u)*120);height:calc(var(--u)*112)}
+#home .ng-big button.off{border-color:#c0271b;background:#fdecea}
+#home .ng-big em,.qt em{font-style:normal;font-weight:700;color:#c0271b;font-size:calc(var(--u)*26)}
+.qt.off{border-color:#c0271b!important;background:#fdecea!important}
+.mytabs{display:flex;gap:8px;margin:10px 0}
+.mytabs button{flex:1;font-weight:800;font-size:16px;padding:10px;border-radius:10px;border:2px solid #14532d;background:#fff;color:#14532d}
+.mytabs button.on{background:#14532d;color:#fff}
+</style>
+<script>
+/* ---- update 2026-12-26: Compressor and Power Cut ---- */
+/* Records are kept inside "bills" (keys cmp:DATE:SHIFT and pc:TIME) so the existing Drive sync carries them */
+(function(){
+const P2=n=>String(n).padStart(2,'0');
+const dkey=d=>d.getFullYear()+'-'+P2(d.getMonth()+1)+'-'+P2(d.getDate());
+const addD=(k,n)=>{ const d=new Date(k+'T12:00'); d.setDate(d.getDate()+n); return dkey(d); };
+const dm=k=>k.slice(8,10)+'/'+k.slice(5,7);
+const hm=t=>{ const d=new Date(t); return P2(d.getHours())+':'+P2(d.getMinutes()); };
+const put=(k,v)=>{ if(v==null)delete bills[k]; else bills[k]=v; localSave('b',k); };
+const isView=()=>roleOf()==='view', isAdm=()=>roleOf()==='admin';
+const SH=[null,{n:'Shift 1',t:'7:00 – 15:30',h:8.5},{n:'Shift 2',t:'15:30 – 12:00',h:8.5},{n:'Shift 3',t:'12:00 – 7:00',h:7}];
+const FL=[['Running Hrs',0],['Loading Hrs',1],['Load / Unload',2],['Temp °C',3]];
+const readings=()=>Object.keys(bills).filter(k=>k.startsWith('cmp:')).sort().map(k=>({k,d:k.slice(4,14),s:+k.slice(15),v:bills[k]}));
+/* day total: last reading of the day minus last reading before the day */
+window.cmpDay=function(d){
+  const all=readings(), day=all.filter(r=>r.d===d); if(!day.length)return null;
+  const prev=all.filter(r=>r.d<d).pop(), last=day[day.length-1];
+  return {d,shifts:day.map(r=>r.s),prevDay:prev?prev.d:null,m:['a','b'].map(c=>{
+    const x=last.v[c], p=prev&&prev.v[c];
+    const run=p?x[0]-p[0]:null, load=p?x[1]-p[1]:null;
+    return {run,load,unload:p?run-load:null,pct:p&&run?load/run*100:null,cnt:p?x[2]-p[2]:null,temp:x[3]};
+  })};
+};
+window.cmpRead=readings;
+
+/* ---- Power cut: a day runs 7 AM to 7 AM ---- */
+const cuts=()=>Object.keys(bills).filter(k=>k.startsWith('pc:')).sort().map(k=>({k,on:bills[k].s,e:bills[k].e}));
+const dayOf=t=>dkey(new Date(t-7*3600000));
+window.pcDays=function(){
+  const D={};
+  cuts().forEach(c=>{ let t=c.on; const end=c.e||Date.now();
+    do{ const d=dayOf(t), stop=new Date(addD(d,1)+'T07:00').getTime(), z=Math.min(end,stop);
+      const x=D[d]||(D[d]={min:0,n:0,list:[]}); x.min+=Math.max(0,z-t)/60000; x.n++; x.list.push({k:c.k,from:t,to:z,open:!c.e&&z===end}); t=z; }while(t<end);
+  });
+  return D;
+};
+window.pcCuts=cuts;
+const dur=m=>{ m=Math.round(m); return Math.floor(m/60)+'h '+P2(m%60)+'m'; };
+window.pcDur=dur;
+
+function pop(html,ok){
+  const d=document.createElement('div'); d.className='rpop';
+  d.innerHTML='<div>'+html+'<p class="msg err" id="px_m"></p>'+(ok?'<button type="button" class="btn" id="px_ok">Save</button>':'')+'<button type="button" class="btn sec" id="px_no">Cancel</button></div>';
+  document.body.appendChild(d);
+  d.querySelector('#px_no').onclick=()=>d.remove();
+  if(ok)d.querySelector('#px_ok').onclick=()=>{ const e=ok(d); if(e)d.querySelector('#px_m').textContent=e; else d.remove(); };
+  return d;
+}
+const openCut=()=>cuts().filter(c=>!c.e).pop();
+function tapPower(){
+  if(isView())return;
+  const o=openCut(), now=Date.now(), limit=now+5*60000;
+  pop('<h2>'+(o?'Power On':'Power Off')+'</h2><p>'+(o?'Power came at (off since '+hm(o.on)+')':'Power went at')+'</p><input type="time" id="px_t" value="'+hm(now)+'">',d=>{
+    const v=d.querySelector('#px_t').value; if(!v)return 'Enter the time';
+    if(o){
+      let t=new Date(dkey(new Date(o.on))+'T'+v).getTime(); if(t<o.on-59999)t=new Date(addD(dkey(new Date(o.on)),1)+'T'+v).getTime();
+      if(t>limit)return 'This time has not come yet';
+      put(o.k,{s:o.on,e:Math.max(t,o.on)});
+    }else{
+      let t=new Date(dkey(new Date())+'T'+v).getTime(); if(t>limit)t=new Date(addD(dkey(new Date()),-1)+'T'+v).getTime();
+      if(cuts().some(c=>c.e&&t>=c.on&&t<c.e))return 'This time is already inside another power cut';
+      put('pc:'+t,{s:t,e:null});
+    }
+    paint();
+  });
+}
+window.tapPower=tapPower;
+function manage(){
+  if(!isAdm())return;
+  const l=cuts().reverse().slice(0,8);
+  const d=pop('<h2>Power Cuts</h2>'+l.map(c=>'<div class="pl"><span>'+dm(dayOf(c.on))+' · '+hm(c.on)+' – '+(c.e?hm(c.e):'now')+'</span><button type="button" data-k="'+c.k+'">Delete</button></div>').join(''));
+  d.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{ put(b.dataset.k,null); d.remove(); paint(); });
+}
+
+/* ---- Home cards ---- */
+const pcBox=document.createElement('div'); pcBox.className='cp'; pcBox.id='hm_pc'; pcBox.hidden=true;
+const cmBox=document.createElement('div'); cmBox.className='cp'; cmBox.id='hm_cm'; cmBox.hidden=true;
+document.querySelector('#home .hbill').after(pcBox,cmBox);
+pcBox.onclick=manage;
+const num1=v=>v==null?'–':(Math.round(v*10)/10).toLocaleString('en-IN');
+function homeCards(){
+  const D=pcDays(), t=dayOf(Date.now()), y=addD(t,-1);
+  const part=[[t,'Today'],[y,'Yesterday']].filter(([d])=>D[d]).map(([d,n])=>'<div>'+n+' ('+dm(d)+')<b>'+dur(D[d].min)+'</b>'+D[d].n+(D[d].n>1?' times':' time')+'</div>').join('');
+  pcBox.hidden=!part; pcBox.innerHTML=part?'<h3><span>⚡ Power Cut</span></h3><div class="pc">'+part+'</div>':'';
+  const all=readings(); cmBox.hidden=!all.length; if(!all.length){ cmBox.innerHTML=''; return; }
+  const r=cmpDay(all[all.length-1].d);
+  cmBox.innerHTML='<h3><span>Compressor</span><span>'+dm(r.d)+'/'+r.d.slice(0,4)+'</span></h3><table><thead><tr><th style="width:16%"></th><th>Running<br>Hrs</th><th>Loading<br>Hrs</th><th>Unload<br>Hrs</th><th>Loading<br>%</th><th>Load/<br>Unload</th><th>Temp</th></tr></thead><tbody>'
+   +r.m.map((m,i)=>'<tr><td>Comp '+(i+1)+'</td><td>'+num1(m.run)+'</td><td>'+num1(m.load)+'</td><td>'+num1(m.unload)+'</td><td>'+num1(m.pct)+'</td><td>'+num1(m.cnt)+'</td><td>'+(m.temp==null?'–':m.temp+'°C')+'</td></tr>').join('')+'</tbody></table>'
+   +'<p class="nt">'+(r.prevDay?'Shift '+r.shifts.join(', ')+' entered':'First reading saved. Hours show from the next day.')+'</p>';
+}
+
+/* ---- Power button: entry users beside New Reading, admin in the old Analysis place ---- */
+const BOLT=c=>'<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="47" style="fill:'+c+'"/><path d="M56 16 28 56h20l-6 28 30-42H52z" style="fill:#fff"/></svg>';
+const big=document.querySelector('#home .ng-big'), eb=document.createElement('button'); eb.type='button'; eb.id='ng_pow'; $('ng_new').after(eb);
+const old=document.querySelector('#home .qt[data-go="sum"]'), ab=document.createElement('button'); ab.type='button'; ab.className='qt'; ab.id='qt_pow'; old.after(ab); old.hidden=true;
+eb.onclick=ab.onclick=tapPower;
+let shown='';
+function powerButtons(){
+  const o=openCut(), h=BOLT(o?'#168c2c':'#c0271b')+'<span>'+(o?'Power On':'Power Off')+'</span>'+(o?'<em>Off since '+hm(o.on)+'</em>':'');
+  if(h!==shown){ shown=h; eb.innerHTML=h; ab.innerHTML=BOLT(o?'#168c2c':'#c0271b')+'<span>'+(o?'Power On':'Power Off')+'</span>'; }
+  eb.classList.toggle('off',!!o); ab.classList.toggle('off',!!o);
+  eb.hidden=roleOf()!=='entry'; big.classList.toggle('row',roleOf()==='entry');
+}
+
+/* ---- Compressor entry on the Daily Entry page ---- */
+const box=document.createElement('div'); box.className='cp'; box.id='cm_box';
+const inp=(c,i)=>'<label><input type="number" step="any" inputmode="decimal" id="cm_'+c+i+'" aria-label="Comp '+(c==='a'?1:2)+' '+FL[i][0]+'"><small id="cm_o'+c+i+'"></small></label>';
+box.innerHTML='<h3><span>Compressor Reading</span></h3><div class="dr"><button type="button" id="cm_prev" aria-label="Previous day">◀</button><b id="cm_date"></b><button type="button" id="cm_next" aria-label="Next day">▶</button></div>'
+ +'<div class="tabs">'+[1,2,3].map(s=>'<button type="button" data-s="'+s+'">'+SH[s].n+'<small>'+SH[s].t+'</small></button>').join('')+'</div>'
+ +'<div class="fg"><div></div><div class="h">Comp 1</div><div class="h">Comp 2</div>'+FL.map(([n,i])=>'<div>'+n+'</div>'+inp('a',i)+inp('b',i)).join('')+'</div>'
+ +'<button type="button" class="sv" id="cm_save">Save Compressor</button><p class="ms" id="cm_msg" role="status"></p>';
+$('entry').appendChild(box);
