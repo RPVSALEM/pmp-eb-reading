@@ -1,0 +1,159 @@
+  const sheetU={c:last.F,c1:last.AI[0],c2:last.AI[1],c5:last.AI[4],h:last.K}, legacy={c1:g[0],c2:g[1],c5:g[4]}, reg={};
+  REG.forEach(k=>{ const t=rd[k]||[null,null], pf=(prevRd[k]||[])[1], dI=pf!=null?pf:regVal(first.prev,k), dF=regVal(last.r,k);
+    const I=t[0]!=null?t[0]:dI, F=t[1]!=null?t[1]:dF, own=t[0]!=null||t[1]!=null||pf!=null;
+    reg[k]={dI,dF,I,F,units:own?r3(Math.max(0,F-I)*M):r3(legacy[k]!=null?legacy[k]:sheetU[k])}; });
+  const c4=!Object.keys(rd).length&&g[3]!=null?g[3]:r3(Math.max(0,reg.c.units-reg.c1.units-reg.c2.units-reg.c5.units));
+  const sheetMD=Math.max(...ks.map(k=>calc.get(k).N)), recMD=b.mdr!=null?r3(b.mdr*M):b.md!=null?b.md:r3(sheetMD);
+  return {b,M,reg,c4,recMD,defMD:r3((b.md!=null?b.md:sheetMD)/M),R:ratesFor(mo)};
+}
+
+/* ----- build the workbook ----- */
+function readingSheets(){
+  const out=[]; let last=null; /* last row that has a reading: {sheet,row} */
+  for(let mo=0;mo<12*NYR;mo++){
+    const year=Y0+Math.floor(mo/12), m=mo%12+1, s=sheet(P2(m)+'.'+String(year).slice(2)); out.push(s); s.cols=[9,12,12,11,12,9,14,13,9,12,9,8,6,6,12];
+    [['A1:F1',EMN[m-1].slice(0,3).toUpperCase()+' '+String(year).slice(2)+' UNIT DETAILS'],['G1:L1','Kwarh'],['O1:S1','Initial Reading'],['T1:X1','Final Reading'],['Y1:AC1','Diff Reading'],['AD1:AH1','Consumption '],['AI1:AM1','Up to date']].forEach(([r,t])=>{ s.merges.push(r); s.set(r.split(':')[0],t,W()); });
+    const head=['DATE','Initial Reading','Final Reading','Diff Reading','Consumption ','Up to date','Initial Reading','Final Reading','Diff Reading','Consumption ','Up to date','PF','MD','MD'];
+    /* columns O.. : initial, final, diff, consumption, up to date */
+    for(let k=0;k<5;k++)head.push('C1','C2','C3','C4','C5'); head.push('Total');
+    head.forEach((t,i)=>s.set(COL(i)+'2',t,i?G():W()));
+    let row=3, acc=null;
+    const nd=new Date(year,m,0).getDate();
+    for(let d=1;d<=nd;d++){
+      const date=year+'-'+P2(m)+'-'+P2(d), r=norm(eff(date)), M=multOn(date), has=done(r);
+      const lines=has&&r.x&&done(r.x.f)?[{f:r.x.f,i:r.x.i},{f:r}]:[{f:has?r:null}];
+      for(const L of lines){
+        const n=row++, a=c=>c+n, p=c=>c+(n-1), F=L.f;
+        /* initial = final of the last row that has a reading */
+        const from=last&&last.sheet!==s.name?"'"+last.sheet+"'!":'';
+        const prevCell=c=>last?'='+from+c+last.row:null;
+        const open=(!last)?prevOf(date):null;
+        const init=(own,c,o)=>own!=null?own:(!last?o:(has||n===3?prevCell(c):'='+p(c)));
+        const iv=L.i||{}, ivs=iv.s||[];
+        s.set(a('A'),serial(year,m,d),W(5));
+        s.set(a('B'),init(iv.c,'C',open&&open.c),G()); s.set(a('C'),F?F.c:null,W(1));
+        s.set(a('D'),'=MAX(0,'+a('C')+'-'+a('B')+')',G(1)); s.set(a('E'),'='+M+'*('+a('D')+')',G()); s.set(a('F'),n===3?'='+a('E'):'='+p('F')+'+'+a('E'),G());
+        s.set(a('G'),init(iv.h,'H',open&&open.h),G()); s.set(a('H'),F?F.h:null,W(1));
+        s.set(a('I'),'=MAX(0,'+a('H')+'-'+a('G')+')',G(1)); s.set(a('J'),'='+M+'*('+a('I')+')',G()); s.set(a('K'),n===3?'='+a('J'):'='+p('K')+'+'+a('J'),G());
+        s.set(a('L'),'=MAX(0,'+a('E')+'/MAX('+a('J')+',0.000001))',G(3)); s.set(a('M'),F?F.m:null,W(4)); s.set(a('N'),'='+a('M')+'*'+M,G(2));
+        for(let k=0;k<5;k++){
+          const O=COL(14+k), Tc=COL(19+k), Y=COL(24+k), AD=COL(29+k), AI=COL(34+k);
+          s.set(a(O),init(ivs[k],Tc,open&&open.s[k]),G(1)); s.set(a(Tc),F?F.s[k]:null,W(1));
+          s.set(a(Y),'=MAX(0,'+a(Tc)+'-'+a(O)+')',G(1)); s.set(a(AD),'='+M+'*('+a(Y)+')',G(2)); s.set(a(AI),n===3?'='+a(AD):'='+p(AI)+'+'+a(AD),G(2));
+        }
+        s.set(a('AN'),'=SUM('+a('AI')+':'+a('AM')+')',G(2)); s.set(a('AO'),'='+a('F')+'-'+a('AN'),G(2));
+        if(F)last={sheet:s.name,row:n};
+      }
+    }
+  }
+  return out;
+}
+function billSheet(mo){
+  const X=billInfo(mo); if(!X)return null;
+  const {b,M,reg,R}=X, s=sheet('Bill '+P2(mo%12+1)+'.'+String(Y0+Math.floor(mo/12)).slice(2));
+  s.cols=[8,30,14,14,18,12,14,20];
+  const t=(ref,v)=>s.set(ref,v,T), tb=(ref,v)=>s.set(ref,v,TB), h=(ref,v)=>s.set(ref,v,H), inp=(ref,v,f)=>s.set(ref,v,N(f||0)), qty=(ref,v)=>s.set(ref,v,N(6)), rate=(ref,v)=>s.set(ref,v,N(0)), amt=(ref,v)=>s.set(ref,v,N(7));
+  /* input block */
+  h('A31',''); h('B31','INPUT'); h('C31','Initial'); h('D31','Final'); h('E31','Units');
+  REG.forEach((k,i)=>{ const n=33+i, g=reg[k]; t('B'+n,RN[i]); inp('C'+n,g.I); inp('D'+n,g.F);
+    s.set('E'+n,Math.abs(r3(Math.max(0,g.F-g.I)*M)-g.units)<0.01?'=ROUND(MAX(0,D'+n+'-C'+n+')*C39,3)':g.units,N(8)); });
+  t('B38','C4 = KWH − C1 − C2 − C5'); s.set('E38',Math.abs(r3(Math.max(0,reg.c.units-reg.c1.units-reg.c2.units-reg.c5.units))-X.c4)<0.01?'=ROUND(MAX(0,E33-E34-E35-E36),3)':X.c4,N(8));
+  t('B39','Multiplier'); inp('C39',M);
+  t('B40','MD Reading / Recorded Demand'); inp('C40',X.defMD); if(b.mdr!=null)inp('C40',b.mdr); s.set('E40',Math.abs(r3((b.mdr!=null?b.mdr:X.defMD)*M)-X.recMD)<0.01?'=ROUND(C40*C39,3)':X.recMD,N(8));
+  t('B41','Sanctioned Demand (KVA)'); inp('C41',+R.sm||0); t('B42','Minimum Demand %'); inp('C42',R.min);
+  h('B44','Slot'); h('C44','EB Units'); h('D44','Solar Units'); h('E44','Solar Used'); h('F44','Net Units');
+  const src=['=E34','=E35',0,'=E38','=E36'];
+  for(let i=0;i<5;i++){ const n=45+i; t('B'+n,'C'+(i+1)); s.set('C'+n,src[i],N(8)); inp('D'+n,(b.solar||[])[i]??null); s.set('E'+n,'=MIN(C'+n+',MAX(0,D'+n+'))',N(8)); s.set('F'+n,'=C'+n+'-E'+n,N(8)); }
+  tb('B50','Total'); ['C','D','E','F'].forEach(c=>s.set(c+'50','=SUM('+c+'45:'+c+'49)',N(8)));
+  t('B52','Solar Rate / Unit'); inp('C52',b.sr??null); t('B53','Commission / Unit'); inp('C53',b.com??null); t('B54','Self Generation Tax / Unit'); inp('C54',R.sgt);
+  h('B56','OA Charges'); h('C56','Amount'); OAL.forEach((l,i)=>{ t('B'+(57+i),l); inp('C'+(57+i),(b.oa||[])[i]??null,8); });
+  tb('B67','Total OA Charges'); s.set('C67','=SUM(C57:C66)',N(8));
+  /* bill */
+  [['A1:A2','S. No'],['B1:B2','Description'],['C1:C2','Usage'],['D1:E1','EB'],['F1:F2','Usage'],['G1:H1','SOLAR']].forEach(([r,v])=>{ s.merges.push(r); const [a,z]=r.split(':'); h(a,v); h(z,''); if(z[0]!==a[0]||z[1]!==a[1])s.set(a,v,H); });
+  ['D2','G2'].forEach(r=>h(r,'Rate')); ['E2','H2'].forEach(r=>h(r,'Amount'));
+  const peak=slotIdx(R.ps), night=slotIdx(R.ns), sum=(c,ix)=>ix.length?'SUM('+ix.map(i=>c+(45+i)).join(',')+')':'0';
+  const line=(n,no,label)=>{ t('A'+n,no); t('B'+n,label); };
+  const both=(n,c,f,d)=>{ qty('C'+n,c); rate('D'+n,d); amt('E'+n,'=ROUND(C'+n+'*D'+n+',2)'); qty('F'+n,f); rate('G'+n,'=D'+n); amt('H'+n,'=ROUND(F'+n+'*G'+n+',2)'); };
+  line(3,1,'Industrial Consumption'); both(3,'=ROUND(C50,0)','=ROUND(F50,0)',R.ind);
+  line(4,2,'Peak Hour Consumption'); both(4,'=ROUND('+sum('C',peak)+',0)','=ROUND('+sum('F',peak)+',0)',R.peak);
+  line(5,3,'Night Hour Consumption'); both(5,'=ROUND('+sum('C',night)+',0)','=ROUND('+sum('F',night)+',0)',-R.night);
+  line(6,4,'Total Energy Charges'); amt('E6','=SUM(E3:E5)'); amt('H6','=SUM(H3:H5)');
+  const san='C41', rec='E40', excess=+R.sm?'MAX(0,'+rec+'-'+san+')':'0';
+  line(7,5,'Demand Charges ('+R.min+'% Min)'); both(7,+R.sm?'=MAX('+rec+','+san+'*C42/100)-'+excess:'='+rec,+R.sm?'=MAX('+rec+','+san+'*C42/100)-'+excess:'='+rec,R.dem);
+  line(8,6,'Excess Demand'); both(8,'='+excess,'='+excess,R.levy);
+  line(9,7,'Sub Total'); amt('E9','=E6+E7+E8'); amt('H9','=H6+H7+H8');
+  line(10,8,'Meter Rent'); amt('E10',+R.rent||0); amt('H10','=E10');
+  line(11,9,'Recorded Demand Charges (for tax)'); both(11,'='+rec,'='+rec,R.dem);
+  line(12,10,'Electricity Tax');
+  qty('C12','=C50*D3+'+sum('C',peak)+'*D4+E11'); rate('D12',R.tax/100); amt('E12','=ROUND(C12*D12,2)');
+  qty('F12','=F50*G3+'+sum('F',peak)+'*G4+H11'); rate('G12','=D12'); amt('H12','=ROUND(F12*G12,2)');
+  line(13,11,'Assessment Amount'); amt('E13','=ROUND(E9+E10+E12,0)'); amt('H13','=ROUND(H9+H10+H12,0)');
+  line(14,12,'OA Adjustment Charges'); amt('E14',0); amt('H14','=C67');
+  line(15,13,'Self Generation Tax'); amt('E15',0); amt('H15','=ROUND(E50*C54,0)');
+  tb('A16',14); tb('B16','Net Amount Payable'); s.set('E16','=E13+E14+E15',NB(7,4)); s.set('H16','=H13+H14+H15',NB(7,4));
+  if(b.sr&&Object.values(b.solar||[]).some(v=>v>0)){
+    h('B18','SOLAR SAVINGS'); h('E18','Amount');
+    const row=(n,l,f,fm)=>{ t('B'+n,l); s.set('E'+n,f,N(fm==null?7:fm)); };
+    row(19,'Solar Units','=E50',8); row(20,'Pay to Solar Company','=E50*C52-H14-H15'); row(21,'Commission (paid separately)','=ROUND(E50*C53,0)');
+    row(22,'Pay to EB','=H16'); row(23,'Total with Solar','=ROUND(H16+E20+E21,0)'); row(24,'EB only (without Solar)','=E16');
+    tb('B25','Savings by Solar'); s.set('E25','=E24-E23',NB(7,4));
+    row(26,'Cost per Unit: EB only','=E24/C50'); row(27,'Cost per Unit: with Solar','=E23/C50'); row(28,'Savings per Unit','=E26-E27');
+  }
+  return s;
+}
+function extraSheets(){
+  const out=[], c=cmpRead();
+  const s=sheet('Compressor'); s.cols=[11,7,12,12,13,8,12,12,13,8,9,9,9,9,9,9];
+  ['Date','Shift','C1 Running','C1 Loading','C1 Load/Unload','C1 Temp','C2 Running','C2 Loading','C2 Load/Unload','C2 Temp','C1 Run Hrs','C1 Load Hrs','C1 Unload Hrs','C2 Run Hrs','C2 Load Hrs','C2 Unload Hrs'].forEach((t,i)=>s.set(COL(i)+'1',t,G()));
+  c.forEach((r,i)=>{ const n=i+2;
+    s.set('A'+n,serial(+r.d.slice(0,4),+r.d.slice(5,7),+r.d.slice(8,10)),W(5)); s.set('B'+n,r.s,W());
+    ['a','b'].forEach((k,j)=>{ r.v[k].forEach((v,q)=>s.set(COL(2+j*4+q)+n,v,W()));
+      if(i){ const rn=COL(2+j*4), ld=COL(3+j*4), o=10+j*3; s.set(COL(o)+n,'='+rn+n+'-'+rn+(n-1),G()); s.set(COL(o+1)+n,'='+ld+n+'-'+ld+(n-1),G()); s.set(COL(o+2)+n,'='+COL(o)+n+'-'+COL(o+1)+n,G()); } });
+  });
+  out.push(s);
+  const p=sheet('Power Cut'); p.cols=[12,18,18,10]; ['Date','Power Off','Power On','Minutes'].forEach((t,i)=>p.set(COL(i)+'1',t,G()));
+  const at=t=>{ const d=new Date(t); return serial(d.getFullYear(),d.getMonth()+1,d.getDate(),d.getHours(),d.getMinutes()); };
+  pcCuts().forEach((k,i)=>{ const n=i+2, d=new Date(k.on-7*3600000);
+    p.set('A'+n,serial(d.getFullYear(),d.getMonth()+1,d.getDate()),W(5)); p.set('B'+n,at(k.on),W(9)); p.set('C'+n,k.e?at(k.e):null,W(9)); if(k.e)p.set('D'+n,'=ROUND((C'+n+'-B'+n+')*1440,0)',G()); });
+  out.push(p);
+  return out;
+}
+function buildBook(){
+  const sheets=readingSheets();
+  for(let mo=0;mo<=CURMI;mo++){ const b=billSheet(mo); if(b)sheets.push(b); }
+  return xlsx([...sheets,...extraSheets()]);
+}
+window.buildBook=buildBook;
+
+/* ----- read an .xlsx ----- */
+async function unzip(u8){
+  const dv=new DataView(u8.buffer,u8.byteOffset,u8.byteLength); let e=u8.length-22; while(e>=0&&dv.getUint32(e,true)!==0x06054b50)e--;
+  if(e<0)throw new Error('not an Excel file');
+  const n=dv.getUint16(e+10,true); let p=dv.getUint32(e+16,true); const out={};
+  for(let i=0;i<n;i++){ const method=dv.getUint16(p+10,true), size=dv.getUint32(p+20,true), nl=dv.getUint16(p+28,true), xl=dv.getUint16(p+30,true), cl=dv.getUint16(p+32,true), at=dv.getUint32(p+42,true);
+    const name=new TextDecoder().decode(u8.subarray(p+46,p+46+nl)), start=at+30+dv.getUint16(at+26,true)+dv.getUint16(at+28,true); out[name]={method,data:u8.subarray(start,start+size)}; p+=46+nl+xl+cl; }
+  return async name=>{ const f=out[name]; if(!f)return null; if(!f.method)return new TextDecoder().decode(f.data);
+    return await new Response(new Blob([f.data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text(); };
+}
+async function readBook(u8){
+  const get=await unzip(u8), dom=t=>new DOMParser().parseFromString(t||'<a/>','application/xml'), all=(d,t)=>[...d.getElementsByTagNameNS('*',t)];
+  const wb=dom(await get('xl/workbook.xml')), rels=dom(await get('xl/_rels/workbook.xml.rels')), ss=all(dom(await get('xl/sharedStrings.xml')),'si').map(x=>all(x,'t').map(t=>t.textContent).join(''));
+  const target={}; all(rels,'Relationship').forEach(r=>target[r.getAttribute('Id')]=r.getAttribute('Target'));
+  const out={};
+  for(const s of all(wb,'sheet')){
+    let t=target[s.getAttribute('r:id')]; t=t.startsWith('/')?t.slice(1):'xl/'+t; const cells={};
+    all(dom(await get(t)),'c').forEach(c=>{ const v=all(c,'v')[0], type=c.getAttribute('t'); let val=null;
+      if(type==='inlineStr')val=all(c,'t').map(x=>x.textContent).join(''); else if(v)val=type==='s'?ss[+v.textContent]:type==='str'?v.textContent:+v.textContent;
+      cells[c.getAttribute('r')]={v:val,f:all(c,'f').length>0}; });
+    out[s.getAttribute('name')]=cells;
+  }
+  return out;
+}
+
+/* ----- import: compare with the app, then write only what changed ----- */
+const same=(a,b)=>JSON.stringify(a,(k,v)=>isN(v)?Math.round(v*1e5)/1e5:v)===JSON.stringify(b,(k,v)=>isN(v)?Math.round(v*1e5)/1e5:v);
+function plan(book){
+  const P={days:{},recs:{}};
+  const typed=(s,r)=>{ const c=s[r]; return c&&!c.f&&isN(c.v)?c.v:null; };
+  Object.keys(book).filter(n=>/^\d\d(\.\d\d)?$/.test(n)).forEach(name=>{
+    const s=book[name], days={};
