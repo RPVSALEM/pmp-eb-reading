@@ -1,0 +1,223 @@
+    for(let n=3;n<400;n++){ const a=s['A'+n]; if(!a||!isN(a.v))continue; const d=new Date((a.v-25569)*864e5).toISOString().slice(0,10); (days[d]=days[d]||[]).push(n); }
+    Object.keys(days).forEach(d=>{ if(d>TODAY||!DATES.includes(d))return;
+      const fin=n=>{ const t=r=>typed(s,r+n); const o={c:t('C'),h:t('H'),m:t('M'),s:['T','U','V','W','X'].map(c=>t(c))}; if(o.s[2]==null)o.s[2]=0; return done(o)?o:null; };
+      const rows=days[d], main=fin(rows[rows.length-1]); if(!main)return;
+      if(rows.length>1){ const n=rows[0], f=fin(n); if(f){ const i={c:typed(s,"B"+n),h:typed(s,"G"+n),s:["O","P","Q","R","S"].map(c=>typed(s,c+n))}; main.x={i:i.c==null&&i.h==null&&i.s.every(v=>v==null)?null:i,f}; } }
+      const cur=norm(eff(d)), neu=norm(main);
+      if(!done(cur)||!same(cur,neu))P.days[d]=main;
+    });
+  });
+  const put=(k,v)=>{ if(!same(bills[k]??null,v))P.recs[k]=v; };
+  Object.keys(book).forEach(name=>{
+    const m=name.match(/^Bill (\d\d)\.(\d\d)$/); if(!m)return;
+    const mo=(2000+(+m[2])-Y0)*12+(+m[1]-1); if(mo<0||mo>CURMI)return;
+    const s=book[name], X=billInfo(mo); if(!X)return; const old=X.b, v=r=>typed(s,r), near=(a,b)=>a!=null&&b!=null&&Math.abs(a-b)<1e-6;
+    const rd={};
+    REG.forEach((k,i)=>{ const n=33+i, o=(old.rd||{})[k]||[null,null];
+      const pick=(x,prev,def)=>x==null?null:(prev==null&&near(x,def))?null:x;
+      const a=pick(v('C'+n),o[0],X.reg[k].dI), z=pick(v('D'+n),o[1],X.reg[k].dF); if(a!=null||z!=null)rd[k]=[a,z]; });
+    const solar=[0,1,2,3,4].map(i=>i===2?0:v('D'+(45+i))), oa=OAL.map((_,i)=>v('C'+(57+i))), sr=v('C52'), com=v('C53');
+    let mdr=v('C40'); if(old.mdr==null&&near(mdr,X.defMD))mdr=null;
+    const nz=a=>(a||[]).map(x=>x||0);
+    const changed=!same(Object.keys(rd).length?rd:null,old.rd||null)||!same(nz(solar),nz(old.solar||[0,0,0,0,0]))||!same(nz(oa),nz(old.oa||OAL.map(()=>0)))||!same(sr,old.sr??null)||!same(com,old.com??null)||!same(mdr,old.mdr??null);
+    if(changed){ const rec={...old,solar,oa,sr,com,mdr,rd:Object.keys(rd).length?rd:null}; if(mdr!=null)rec.md=r3(mdr*X.M); P.recs[bk(mo)]=rec; }
+  });
+  const c=book.Compressor; if(c)for(let n=2;n<5000;n++){ const a=typed(c,'A'+n), s=typed(c,'B'+n); if(a==null||![1,2,3].includes(s))continue;
+    const d=new Date((a-25569)*864e5).toISOString().slice(0,10), g=q=>[0,1,2,3].map(i=>typed(c,COL(q+i)+n)), rec={a:g(2),b:g(6)};
+    if(rec.a.slice(0,3).concat(rec.b.slice(0,3)).every(x=>x!=null))put('cmp:'+d+':'+s,rec); }
+  const p=book['Power Cut']; if(p)for(let n=2;n<5000;n++){ const a=typed(p,'B'+n); if(a==null)continue;
+    const loc=v=>{ const u=fromSerial(v); return new Date(u.getUTCFullYear(),u.getUTCMonth(),u.getUTCDate(),u.getUTCHours(),u.getUTCMinutes()).getTime(); };
+    const on=loc(a), z=typed(p,'C'+n), e=z==null?null:loc(z); if(e!=null&&e<on)continue;
+    const old=pcCuts().find(k=>Math.abs(k.on-on)<60000); put(old?old.k:'pc:'+on,{s:old?old.on:on,e:old&&old.e&&e!=null&&Math.abs(old.e-e)<60000?old.e:e}); }
+  return P;
+}
+function apply(P){
+  Object.keys(P.days).forEach(d=>{ edits[d]=P.days[d]; localSave('e',d); });
+  Object.keys(P.recs).forEach(k=>{ bills[k]=P.recs[k]; localSave('b',k); });
+  refreshAll(true); updateHome();
+}
+window.importPlan=plan; window.importRead=readBook;
+
+/* ----- Settings card ----- */
+const card=$('bk_card'), msg=document.createElement('p'); msg.className='ng-msg'; msg.id='xl_msg';
+/* new buttons: the old text-backup buttons get their actions later, so they are only hidden */
+const oex=$('ex_btn'), oim=$('im_btn'); $('ex_txt').hidden=true; oex.hidden=oim.hidden=true;
+const mk=(id,label,after)=>{ const b=document.createElement('button'); b.type='button'; b.id=id; b.className='ng-btn'; b.textContent=label; after.after(b); return b; };
+const ex=mk('xl_ex','Export Excel',oex), im=mk('xl_im','Import Excel',oim);
+ex.parentNode.after(msg);
+const say=(t,err)=>{ msg.textContent=t; msg.style.color=err?'#b42318':''; };
+ex.onclick=async()=>{
+  if(roleOf()!=='admin')return; say('Preparing Excel…'); await new Promise(r=>setTimeout(r,50));
+  try{ const bytes=buildBook(); let s=''; for(let i=0;i<bytes.length;i+=8192)s+=String.fromCharCode.apply(null,bytes.subarray(i,i+8192));
+    const r=await call('fileOut',{name:'EB_Backup_'+TODAY+'.xlsx',b64:btoa(s),mode:'share'});
+    say(r&&r.error?'Error: '+r.error:'Saved in Downloads: '+((r&&r.saved)||''),r&&r.error);
+  }catch(e){ say('Error: '+e.message,true); }
+};
+/* file picking can take long, so no time limit here */
+const pickIn=()=>new Promise(res=>{ const id=++PID; PEND[id]=res; try{ window.EBNative.postMessage(JSON.stringify({id,cmd:'fileIn',args:{}})); }catch(e){ delete PEND[id]; res({error:String(e)}); } });
+im.onclick=async()=>{
+  if(roleOf()!=='admin')return; say('Choose the Excel file…');
+  const r=await pickIn(); if(!r||r.cancel){ say(''); return; } if(r.error||!r.b64){ say('Error: '+(r.error||'file not read'),true); return; }
+  try{
+    say('Reading…'); const bin=atob(r.b64), u8=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);
+    const book=await readBook(u8); if(!Object.keys(book).some(n=>/^\d\d(\.\d\d)?$/.test(n))&&!book.Compressor)throw new Error('This is not an Excel file exported from this app');
+    const P=plan(book), nd=Object.keys(P.days).length, ks=Object.keys(P.recs), nb=ks.filter(k=>/^\d{4}-/.test(k)).length, nc=ks.filter(k=>k.startsWith('cmp:')).length, np=ks.filter(k=>k.startsWith('pc:')).length;
+    if(!nd&&!ks.length){ say('No changes. The app already has these readings.'); return; }
+    say('');
+    const d=document.createElement('div'); d.className='rpop';
+    d.innerHTML='<div><h2>Import</h2><p>This file will change:<br>Reading days: <b>'+nd+'</b><br>Bill months: <b>'+nb+'</b><br>Compressor entries: <b>'+nc+'</b><br>Power cuts: <b>'+np+'</b></p><button type="button" class="btn" id="im_ok">Import</button><button type="button" class="btn sec" id="im_no">Cancel</button></div>';
+    document.body.appendChild(d);
+    d.querySelector('#im_no').onclick=()=>d.remove();
+    d.querySelector('#im_ok').onclick=()=>{ d.remove(); apply(P); say('Imported ✓'); };
+  }catch(e){ say('Error: '+e.message,true); }
+};
+})();
+</script>
+@@@FILE MainActivity.kt@@@
+package com.pmp.ebreading
+
+import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.ContentValues
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.os.CancellationSignal
+import android.os.Environment
+import android.os.ParcelFileDescriptor
+import android.print.PageRange
+import android.print.PrintAttributes
+import android.print.PrintDocumentAdapter
+import android.print.PrintDocumentInfo
+import android.print.PrintManager
+import android.provider.MediaStore
+import android.provider.OpenableColumns
+import android.util.Base64
+import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.FileOutputStream
+
+class MainActivity : FlutterActivity() {
+    private var pickResult: MethodChannel.Result? = null
+    private var fileResult: MethodChannel.Result? = null
+    private val prefs get() = getSharedPreferences("eb", MODE_PRIVATE)
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        handleShare(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleShare(intent)
+    }
+
+    /** Photo shared from WhatsApp ("Share" -> PMP EB Reading) is stored as a pending image. */
+    private fun handleShare(i: Intent?) {
+        if (i == null) return
+        val uris = ArrayList<Uri>()
+        try {
+            if (i.action == Intent.ACTION_SEND && (i.type ?: "").startsWith("image/")) {
+                val u: Uri? = if (Build.VERSION.SDK_INT >= 33) i.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
+                else @Suppress("DEPRECATION") i.getParcelableExtra(Intent.EXTRA_STREAM)
+                if (u != null) uris.add(u)
+            } else if (i.action == Intent.ACTION_SEND && (i.type ?: "").startsWith("text/")) {
+                val txt = i.getStringExtra(Intent.EXTRA_TEXT)
+                if (!txt.isNullOrBlank()) {
+                    File(File(filesDir, "pending").apply { mkdirs() }, "${System.currentTimeMillis()}.txt").writeText(txt)
+                    setIntent(Intent())
+                }
+                return
+            } else if (i.action == Intent.ACTION_SEND_MULTIPLE) {
+                val l: ArrayList<Uri>? = if (Build.VERSION.SDK_INT >= 33) i.getParcelableArrayListExtra(Intent.EXTRA_STREAM, Uri::class.java)
+                else @Suppress("DEPRECATION") i.getParcelableArrayListExtra(Intent.EXTRA_STREAM)
+                if (l != null) uris.addAll(l)
+            }
+        } catch (e: Exception) { }
+        if (uris.isEmpty()) return
+        val dir = File(filesDir, "pending").apply { mkdirs() }
+        var n = 0
+        for (u in uris) {
+            try {
+                File(dir, "${System.currentTimeMillis()}_${n++}.jpg").writeBytes(shrink(u) ?: continue)
+            } catch (e: Exception) { }
+        }
+        setIntent(Intent())
+    }
+
+    private fun shrink(uri: Uri): ByteArray? {
+        val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, o) }
+        var s = 1
+        while (maxOf(o.outWidth, o.outHeight) / s > 2400) s *= 2
+        val o2 = BitmapFactory.Options().apply { inSampleSize = s }
+        val bmp = contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, o2) } ?: return null
+        val out = ByteArrayOutputStream()
+        bmp.compress(Bitmap.CompressFormat.JPEG, 85, out)
+        return out.toByteArray()
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == 92) {
+            val fr = fileResult ?: return
+            fileResult = null
+            val u = data?.data
+            if (resultCode != Activity.RESULT_OK || u == null) { fr.success(mapOf("cancel" to true)); return }
+            try {
+                val bytes = contentResolver.openInputStream(u)?.use { it.readBytes() } ?: ByteArray(0)
+                if (bytes.size > 8_000_000) fr.success(mapOf("error" to "File is too large"))
+                else fr.success(mapOf("b64" to Base64.encodeToString(bytes, Base64.NO_WRAP)))
+            } catch (e: Exception) {
+                fr.success(mapOf("error" to e.toString()))
+            }
+            return
+        }
+        if (requestCode != 91) return
+        val r = pickResult ?: return
+        pickResult = null
+        val uri = data?.data
+        if (resultCode != Activity.RESULT_OK || uri == null) { r.success(mapOf("ok" to false)); return }
+        try {
+            contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+        } catch (e: Exception) { }
+        prefs.edit().putString("uri", uri.toString()).apply()
+        var name = ""
+        try {
+            contentResolver.query(uri, null, null, null, null)?.use {
+                if (it.moveToFirst()) name = it.getString(it.getColumnIndexOrThrow(OpenableColumns.DISPLAY_NAME)) ?: ""
+            }
+        } catch (e: Exception) { }
+        r.success(mapOf("ok" to true, "name" to name))
+    }
+
+    /** Reports page: save a PDF/Excel file in Downloads and offer to share it. */
+    private fun saveAndShare(name: String, bytes: ByteArray) {
+        val mime = if (name.endsWith(".pdf")) "application/pdf"
+        else "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        val v = ContentValues().apply {
+            put(MediaStore.MediaColumns.DISPLAY_NAME, name)
+            put(MediaStore.MediaColumns.MIME_TYPE, mime)
+            put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+        }
+        val uri = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v)
+            ?: throw Exception("Downloads folder not available")
+        contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
+        val i = Intent(Intent.ACTION_SEND).apply {
+            type = mime
+            putExtra(Intent.EXTRA_STREAM, uri)
+            clipData = ClipData.newRawUri(name, uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        startActivity(Intent.createChooser(i, name))
+    }
+
+    private fun printPdf(name: String, bytes: ByteArray) {
