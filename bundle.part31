@@ -1,0 +1,115 @@
+        val pm = getSystemService(PRINT_SERVICE) as PrintManager
+        pm.print(name, object : PrintDocumentAdapter() {
+            override fun onLayout(oldAttributes: PrintAttributes?, newAttributes: PrintAttributes,
+                                  cancellationSignal: CancellationSignal?, callback: LayoutResultCallback, extras: Bundle?) {
+                if (cancellationSignal?.isCanceled == true) { callback.onLayoutCancelled(); return }
+                val info = PrintDocumentInfo.Builder(name).setContentType(PrintDocumentInfo.CONTENT_TYPE_DOCUMENT).build()
+                callback.onLayoutFinished(info, true)
+            }
+
+            override fun onWrite(pages: Array<out PageRange>, destination: ParcelFileDescriptor,
+                                 cancellationSignal: CancellationSignal?, callback: WriteResultCallback) {
+                try {
+                    FileOutputStream(destination.fileDescriptor).use { it.write(bytes) }
+                    callback.onWriteFinished(arrayOf(PageRange.ALL_PAGES))
+                } catch (e: Exception) {
+                    callback.onWriteFailed(e.toString())
+                }
+            }
+        }, null)
+    }
+
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "eb/native").setMethodCallHandler { call, result ->
+            try {
+                val pend = File(filesDir, "pending").apply { mkdirs() }
+                when (call.method) {
+                    "drivePick" -> {
+                        val create = (call.arguments as Map<*, *>)["mode"] == "create"
+                        val i = Intent(if (create) Intent.ACTION_CREATE_DOCUMENT else Intent.ACTION_OPEN_DOCUMENT)
+                        i.addCategory(Intent.CATEGORY_OPENABLE)
+                        i.type = if (create) "application/json" else "*/*"
+                        if (create) i.putExtra(Intent.EXTRA_TITLE, "eb_data.json")
+                        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+                        pickResult = result
+                        startActivityForResult(i, 91)
+                    }
+                    "driveDown" -> {
+                        val u = prefs.getString("uri", null)
+                        if (u == null) result.success(mapOf("error" to "Drive கோப்பு தேர்வு செய்யப்படவில்லை"))
+                        else {
+                            val t = contentResolver.openInputStream(Uri.parse(u))?.use { it.readBytes().toString(Charsets.UTF_8) } ?: ""
+                            result.success(mapOf("text" to (if (t.isBlank()) null else t)))
+                        }
+                    }
+                    "driveUp" -> {
+                        val u = prefs.getString("uri", null)
+                        if (u == null) result.success(mapOf("error" to "Drive கோப்பு தேர்வு செய்யப்படவில்லை"))
+                        else {
+                            val t = (call.arguments as Map<*, *>)["text"] as String
+                            contentResolver.openOutputStream(Uri.parse(u), "wt")?.use { it.write(t.toByteArray(Charsets.UTF_8)) }
+                            result.success(mapOf("ok" to 1))
+                        }
+                    }
+                    "driveOff" -> { prefs.edit().remove("uri").apply(); result.success(mapOf("ok" to 1)) }
+                    "shareText" -> {
+                        val t = (call.arguments as Map<*, *>)["text"] as String
+                        val i = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, t) }
+                        try {
+                            startActivity(Intent(i).setPackage("com.whatsapp"))
+                        } catch (e: ActivityNotFoundException) {
+                            startActivity(Intent.createChooser(i, "அனுப்பு"))
+                        }
+                        result.success(mapOf("ok" to 1))
+                    }
+                    "fileIn" -> {
+                        val i = Intent(Intent.ACTION_OPEN_DOCUMENT)
+                        i.addCategory(Intent.CATEGORY_OPENABLE)
+                        i.type = "*/*"
+                        fileResult = result
+                        startActivityForResult(i, 92)
+                    }
+                    "fileOut" -> {
+                        val a = call.arguments as Map<*, *>
+                        val name = File(a["name"] as String).name
+                        val bytes = Base64.decode(a["b64"] as String, Base64.DEFAULT)
+                        if (a["mode"] == "print") {
+                            printPdf(name, bytes)
+                            result.success(mapOf("ok" to 1))
+                        } else if (Build.VERSION.SDK_INT < 29) {
+                            result.success(mapOf("error" to "Android 10 or newer is needed to save files; use Print"))
+                        } else {
+                            saveAndShare(name, bytes)
+                            result.success(mapOf("ok" to 1, "saved" to name))
+                        }
+                    }
+                    "listPending" -> {
+                        val names = (pend.listFiles { f -> f.name.endsWith(".jpg") || f.name.endsWith(".txt") } ?: arrayOf()).map { it.name }.sorted()
+                        result.success(mapOf("names" to names))
+                    }
+                    "readPending" -> {
+                        val n = File((call.arguments as Map<*, *>)["name"] as String).name
+                        val js = File(pend, n.removeSuffix(".jpg") + ".json")
+                        if (n.endsWith(".txt")) { result.success(mapOf("text" to File(pend, n).readText())); return@setMethodCallHandler }
+                        result.success(
+                            mapOf(
+                                "b64" to Base64.encodeToString(File(pend, n).readBytes(), Base64.NO_WRAP),
+                                "json" to (if (js.exists()) js.readText() else null)
+                            )
+                        )
+                    }
+                    "deletePending" -> {
+                        val n = File((call.arguments as Map<*, *>)["name"] as String).name
+                        File(pend, n).delete(); File(pend, n.removeSuffix(".jpg") + ".json").delete()
+                        result.success(mapOf("ok" to 1))
+                    }
+                    else -> result.success(mapOf("ok" to 1))
+                }
+            } catch (e: Exception) {
+                result.success(mapOf("error" to e.toString()))
+            }
+        }
+    }
+}
+@@@END@@@
